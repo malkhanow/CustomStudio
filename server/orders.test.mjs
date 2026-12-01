@@ -1,4 +1,7 @@
 import { test } from 'node:test';
+import { mkdtemp, rm, rmdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { openOrders, orderServer, deliverNext } from './orders.mjs';
 
@@ -6,8 +9,8 @@ const key = 'a'.repeat(64);
 const fixture = {name:'Тест',contact:'@example_test',source:'cart',total:16100,unpriced:false,
   items:[1,4,1,1].map(q => ({description:'Толстовка × '+q,files:[{name:'hoodie.jpg',src:'uploads/models/black-hoodie-front.jpg'}]}))};
 
-async function setup(t) {
-  const db = openOrders(':memory:');
+async function setup(t,path=':memory:') {
+  const db = openOrders(path);
   const server = orderServer(db);
   await new Promise(r => server.listen(0,'127.0.0.1',r));
   t.after(async () => { await new Promise(r=>server.close(r)); db.close(); });
@@ -58,4 +61,23 @@ test('lost CRM response is reconciled without a second create; verifies attachme
   await deliverNext(db,crm,'UF_CRM_123',4e8);
   assert.equal(db.prepare('select delivered from orders').get().delivered,1);
   assert.equal(creates,1);
+});
+
+test('a restarted handler returns the saved receipt and keeps the original files',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'studio-order-test-'));
+  const path=join(directory,'orders.sqlite');
+  try {
+    await t.test('accept before restart',async part=>{
+      const {post}=await setup(part,path);
+      assert.equal((await post(fixture)).status,201);
+    });
+    await t.test('recover on reopen',async part=>{
+      const {db,post}=await setup(part,path);
+      assert.equal((await post(fixture)).status,200);
+      assert.deepEqual(JSON.parse(db.prepare('select payload from orders').get().payload),fixture);
+    });
+  } finally {
+    for (const suffix of ['', '-wal', '-shm']) await rm(path+suffix,{force:true});
+    await rmdir(directory);
+  }
 });

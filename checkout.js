@@ -87,18 +87,32 @@ window.checkout = (() => {
     if (bytes.length - state.orderSeed.length > 32*1024*1024) throw Error(limitError);
     const digest = await crypto.subtle.digest('SHA-256',bytes);
     const id = Array.from(new Uint8Array(digest),b => b.toString(16).padStart(2,'0')).join('');
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(),90000);
-    try {
-      const res = await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':id},body,signal:ctrl.signal});
-      if (res.status === 413) throw Error(limitError);
-      if (res.status === 422) throw Error('Проверьте длину текста и формат вложений.');
-      if (res.ok) {
-        const receipt = await res.json().catch(() => ({}));
-        if (receipt.accepted === true && receipt.id === id) return;
-      }
-    } finally { clearTimeout(timer); }
-    throw Error('Студия пока не подтвердила приём заказа.');
+    // Slow uploads may take minutes. Stop only after 90 seconds without progress.
+    await new Promise((resolve,reject) => {
+      const request = new XMLHttpRequest();
+      let timer;
+      const fail = message => reject(Error(message));
+      const activity = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => request.abort(),90000);
+      };
+      request.open('POST','/api/orders');
+      request.responseType = 'json';
+      request.setRequestHeader('Content-Type','application/json');
+      request.setRequestHeader('Idempotency-Key',id);
+      request.upload.onprogress = request.upload.onload = activity;
+      request.onloadend = () => clearTimeout(timer);
+      request.onerror = request.onabort = () => fail('Подтверждение не получено. Проверьте связь и повторите отправку.');
+      request.onload = () => {
+        const receipt = request.response;
+        if (request.status >= 200 && request.status < 300 && receipt?.accepted === true && receipt.id === id) resolve();
+        else if (request.status === 413) fail(limitError);
+        else if (request.status === 422) fail('Проверьте длину текста и формат вложений.');
+        else fail('Студия пока не подтвердила приём заказа.');
+      };
+      activity();
+      request.send(body);
+    });
   }
   return {ready,save,submit,seed,get storageWarning() { return storageWarning; }};
 })();
