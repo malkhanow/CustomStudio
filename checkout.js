@@ -1,0 +1,104 @@
+/* Checkout drafts are scoped to a tab. Large artwork stays in IndexedDB. */
+window.checkout = (() => {
+  const keys = ['cart','form','orderSource','attachment','orderMockupDataUrl','orderSnapshot','design','designBack',
+    'backEnabled','textFront','textBack','garmentColor','designerServices','cComment','cProduct',
+    'cSize','cMethod','orderSeed','formSubmitted'];
+  let db, tab, previous;
+  let storageWarning = false;
+  function warnStorage() {
+    previous = null;
+    if (storageWarning) return;
+    storageWarning = true;
+    window.dispatchEvent(new Event('studio-draft-warning'));
+  }
+  const seed = () => crypto.randomUUID();
+  const ready = (async () => {
+    try {
+      tab = sessionStorage.getItem('studio-tab') || seed();
+      sessionStorage.setItem('studio-tab',tab);
+      db = await new Promise((resolve,reject) => {
+        const open = indexedDB.open('studio-checkout',1);
+        open.onupgradeneeded = () => open.result.createObjectStore('drafts');
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      const store = db.transaction('drafts','readwrite').objectStore('drafts');
+      const cutoff = Date.now() - 86400000;
+      const cursor = store.openCursor();
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (row) { if (row.value.time < cutoff) row.delete(); row.continue(); }
+      };
+      return await new Promise((resolve,reject) => {
+        const query = store.get(tab);
+        query.onsuccess = () => resolve(query.result?.time >= cutoff ? query.result.state : {});
+        query.onerror = () => reject(query.error);
+      });
+    } catch { warnStorage(); return {}; }
+  })();
+  function save(state) {
+    if (!db || (previous && keys.every(k => previous[k] === state[k]))) return;
+    const draft = Object.fromEntries(keys.map(k => [k,state[k]]));
+    try {
+      const tx = db.transaction('drafts','readwrite');
+      tx.objectStore('drafts').put({time:Date.now(),state:draft},tab);
+      previous = draft;
+      tx.onabort = warnStorage;
+    } catch { warnStorage(); }
+  }
+  async function fileData(file) {
+    return new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+  async function submit(state,snapshot,parsePrice) {
+    const {form,orderSource} = state;
+    if (!form.name.trim() || !form.contact.trim()) throw Error('Введите имя и телефон или Telegram.');
+    let positions;
+    if (orderSource === 'cart') positions = Object.values(state.cart);
+    else if (orderSource === 'constructor') positions = [{name:snapshot.product,price:snapshot.totalPrice,
+      size:snapshot.size,color:snapshot.colorName,method:snapshot.method,printSide:snapshot.printSide,
+      qty:1,comment:state.cComment,images:[state.orderMockupDataUrl,state.design.src,state.backEnabled && state.designBack.src]}];
+    else positions = [{...form,name:form.product || 'Заявка с сайта'}];
+    if (!positions.length) throw Error('Добавьте изделие в корзину.');
+    let total = 0, unpriced = false;
+    const items = positions.map(p => {
+      const unit = parsePrice(p.price);
+      if (unit == null) unpriced = true;
+      else total += unit * (p.qty || 1);
+      const description = [p.name || p.product,p.size,p.color || p.garmentColorName,p.method,p.printSide,
+        p.qty && ('Количество: ' + p.qty),p.price && ('Цена за штуку: ' + p.price),p.comment].filter(Boolean).join(' · ');
+      const files = (p.images || [p.photo]).filter(Boolean).map((src,i) => {
+        const ext = /^data:image\/(png|jpeg|webp|gif)/i.exec(src)?.[1] || 'bin';
+        return {name:'image-' + (i+1) + '.' + ext,src};
+      });
+      return {description,files};
+    });
+    const limitError = 'Размер заказа с файлами превышает 32 МиБ. Уменьшите изображения или свяжитесь со студией.';
+    if (orderSource === 'home' && state.attachment) {
+      if (state.attachment.size > 24 * 1024 * 1024) throw Error(limitError);
+      items[0].files.push({name:state.attachment.name,src:await fileData(state.attachment)});
+    }
+    const body = JSON.stringify({name:form.name.trim(),contact:form.contact.trim(),source:orderSource,total,unpriced,items});
+    const bytes = new TextEncoder().encode(state.orderSeed + body);
+    if (bytes.length - state.orderSeed.length > 32*1024*1024) throw Error(limitError);
+    const digest = await crypto.subtle.digest('SHA-256',bytes);
+    const id = Array.from(new Uint8Array(digest),b => b.toString(16).padStart(2,'0')).join('');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(),90000);
+    try {
+      const res = await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':id},body,signal:ctrl.signal});
+      if (res.status === 413) throw Error(limitError);
+      if (res.status === 422) throw Error('Проверьте длину текста и формат вложений.');
+      if (res.ok) {
+        const receipt = await res.json().catch(() => ({}));
+        if (receipt.accepted === true && receipt.id === id) return;
+      }
+    } finally { clearTimeout(timer); }
+    throw Error('Студия пока не подтвердила приём заказа.');
+  }
+  return {ready,save,submit,seed,get storageWarning() { return storageWarning; }};
+})();
