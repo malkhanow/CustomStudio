@@ -25,6 +25,13 @@ from fastapi.middleware.cors import CORSMiddleware
 ORIGINS = ["https://custom-studio.ru", "https://www.custom-studio.ru"]
 MAX = 32 * 1024 * 1024
 ROOT = Path("/app/filestore/website-orders")
+# Nginx (gid 101) serves files only through the authenticated internal redirect.
+os.umask(0o027)
+
+def check_filestore():
+    info = ROOT.stat()
+    if info.st_gid != 101 or (info.st_mode & 0o7777) != 0o2750:
+        raise RuntimeError("Website filestore must have gid 101 and mode 2750")
 KEY = re.compile(r"[a-f0-9]{64}\Z")
 CATALOG = re.compile(r"uploads/(?:[\w -]+/)*[\w -]+\.[a-z0-9]+\Z")
 DATA = re.compile(r"data:[^,\r\n]{0,160};base64,([A-Za-z0-9+/]*={0,2})\Z")
@@ -141,7 +148,9 @@ async def insert_order(db, order, detail, files, paths):
         path = ROOT/(uuid.uuid4().hex+"."+suffix)
         paths.append(path)
         with path.open("xb") as f:
-            os.chmod(path, 0o600)
+            os.fchmod(f.fileno(), 0o640)
+            if os.fstat(f.fileno()).st_gid != 101:
+                raise RuntimeError('Unexpected filestore group')
             f.write(body)
             f.flush()
             os.fsync(f.fileno())
@@ -201,7 +210,7 @@ async def ensure_schema(db):
 @app.on_event("startup")
 async def start():
     global pool, worker
-    ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)
+    check_filestore()
     pool = await asyncpg.create_pool(**db_config(), min_size=1,max_size=3,command_timeout=60)
     async with pool.acquire() as db:
         await check_stage(db)
@@ -327,7 +336,7 @@ async def receive(req: Request):
 async def check():
     global ROOT
     import tempfile
-    ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)
+    check_filestore()
     db = await asyncpg.connect(**db_config())
     original = ROOT
     try:
