@@ -96,7 +96,7 @@ window.checkout = (() => {
         clearTimeout(timer);
         timer = setTimeout(() => request.abort(),90000);
       };
-      request.open('POST','/api/orders');
+      request.open('POST','https://z53806.adman.cloud/api/site-orders');
       request.responseType = 'json';
       request.setRequestHeader('Content-Type','application/json');
       request.setRequestHeader('Idempotency-Key',id);
@@ -108,6 +108,7 @@ window.checkout = (() => {
         if (request.status >= 200 && request.status < 300 && receipt?.accepted === true && receipt.id === id) resolve();
         else if (request.status === 413) fail(limitError);
         else if (request.status === 422) fail('Проверьте длину текста и формат вложений.');
+        else if (request.status === 429) fail('Слишком много попыток. Повторите отправку немного позже.');
         else fail('Студия пока не подтвердила приём заказа.');
       };
       activity();
