@@ -99,6 +99,12 @@ def main():
           "--entrypoint","python"]
     if user:
         args+=["--user",user]
+    if output(["docker","exec","fara-vps-frontend-1","id","-g","nginx"]) != "101":
+        raise RuntimeError("Unexpected nginx group")
+    filestore="/app/filestore/website-orders"
+    run(["docker","exec","--user","0",BACKEND,"mkdir","-p",filestore])
+    run(["docker","exec","--user","0",BACKEND,"chgrp","101",filestore])
+    run(["docker","exec","--user","0",BACKEND,"chmod","2750",filestore])
     image=be["Image"]
     run(args+["--rm",image,"-c","import sys, pathlib; assert sys.version_info >= (3,11); compile(pathlib.Path('/website/fara_orders.py').read_bytes(), 'fara_orders.py', 'exec'); import asyncpg,fastapi,uvicorn; print('SOURCE CHECK OK')"])
     run(args+["--rm",image,"/website/fara_orders.py","--check"])
