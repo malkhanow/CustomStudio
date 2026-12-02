@@ -187,6 +187,17 @@ async def accept(db, key, digest, order, detail, files):
     await tx.commit()
     return 201
 
+async def ensure_schema(db):
+    await db.execute("""CREATE SCHEMA IF NOT EXISTS website_orders;
+    CREATE TABLE IF NOT EXISTS website_orders.receipts(
+      id text PRIMARY KEY, digest text NOT NULL, lead_id bigint NOT NULL,
+      bytes bigint NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS website_orders.inbox(
+      id text PRIMARY KEY, digest text NOT NULL, payload bytea,
+      size bigint NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+      lead_id bigint, delivered_at timestamptz,
+      failures integer NOT NULL DEFAULT 0, next_try timestamptz NOT NULL DEFAULT now())""")
+
 @app.on_event("startup")
 async def start():
     global pool, worker
@@ -194,15 +205,7 @@ async def start():
     pool = await asyncpg.create_pool(**db_config(), min_size=1,max_size=3,command_timeout=60)
     async with pool.acquire() as db:
         await check_stage(db)
-        await db.execute("""CREATE SCHEMA IF NOT EXISTS website_orders;
-        CREATE TABLE IF NOT EXISTS website_orders.receipts(
-          id text PRIMARY KEY, digest text NOT NULL, lead_id bigint NOT NULL,
-          bytes bigint NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
-        CREATE TABLE IF NOT EXISTS website_orders.inbox(
-          id text PRIMARY KEY, digest text NOT NULL, payload bytea,
-          size bigint NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
-          lead_id bigint, delivered_at timestamptz,
-          failures integer NOT NULL DEFAULT 0, next_try timestamptz NOT NULL DEFAULT now())""")
+        await ensure_schema(db)
     worker = asyncio.create_task(drain())
 
 @app.on_event("shutdown")
@@ -322,25 +325,39 @@ async def receive(req: Request):
             return response(503)
 
 async def check():
+    global ROOT
+    import tempfile
     ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)
     db = await asyncpg.connect(**db_config())
-    paths = []
+    original = ROOT
     try:
         stage = await check_stage(db)
-        tx = db.transaction()
-        await tx.start()
-        try:
-            fixture = {"name":"Website integration check","contact":"@website_integration_check","source":"home","total":1,
-                       "unpriced":False,"items":[{"description":"Rollback check","files":[{"name":"check.txt","src":"data:text/plain;base64,YQ=="}]}]}
-            order, detail, files = parse(json.dumps(fixture).encode())
-            lid = await insert_order(db,order,detail,files,paths)
-            n = await db.fetchval("SELECT count(*) FROM attachments WHERE res_model='leads' AND res_id=$1",lid)
-            if n != 1 or paths[0].read_bytes() != b"a":
-                raise RuntimeError("Attachment check failed")
-        finally:
-            await tx.rollback()
-            for p in paths:
-                p.unlink(missing_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".check-",dir=ROOT) as temp:
+            ROOT = Path(temp)
+            tx = db.transaction()
+            await tx.start()
+            try:
+                await ensure_schema(db)
+                fixture = {"name":"Website integration check","contact":"@website_integration_check","source":"home","total":1,
+                           "unpriced":False,"items":[{"description":"Rollback check","files":[{"name":"check.txt","src":"data:text/plain;base64,YQ=="}]}]}
+                raw = json.dumps(fixture).encode()
+                key = hashlib.sha256(uuid.uuid4().bytes).hexdigest()
+                digest = hashlib.sha256(raw).hexdigest()
+                if await enqueue(db,key,digest,raw) != 201 or await enqueue(db,key,digest,raw) != 200:
+                    raise RuntimeError("Inbox idempotency")
+                if await enqueue(db,key,"0"*64,raw) != 409:
+                    raise RuntimeError("Inbox conflict")
+                row = await db.fetchrow("SELECT payload FROM website_orders.inbox WHERE id=$1",key)
+                order, detail, files = parse(row["payload"])
+                if await accept(db,key,digest,order,detail,files) != 201 or await accept(db,key,digest,order,detail,files) != 200:
+                    raise RuntimeError("CRM idempotency")
+                lid = await db.fetchval("SELECT lead_id FROM website_orders.receipts WHERE id=$1",key)
+                att = await db.fetchrow("SELECT storage_file_url FROM attachments WHERE res_model='leads' AND res_id=$1",lid)
+                if not att or Path(att[0]).read_bytes() != b"a" or len(list(ROOT.iterdir())) != 1:
+                    raise RuntimeError("Attachment check failed")
+            finally:
+                await tx.rollback()
+                ROOT = original
         print("ROLLBACK TEST OK; manager funnel:",stage["funnel"],"; stage:",stage["name"])
     finally:
         await db.close()
