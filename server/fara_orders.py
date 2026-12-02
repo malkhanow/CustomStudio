@@ -1,5 +1,5 @@
 """Custom Studio checkout receiver. Run on a private Docker network with FARA.
-No CRM secrets belong in the static website. A receipt means PG committed.
+No CRM secrets belong in the static website. A receipt means the complete order is committed to the PG inbox; a worker creates the lead.
 """
 import asyncio
 import base64
@@ -32,6 +32,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS,
                    allow_methods=["POST"], allow_headers=["Content-Type", "Idempotency-Key"])
 pool = None
+worker = None
 slots = asyncio.Semaphore(3)
 rates = defaultdict(deque)
 global_rate = deque()
@@ -188,7 +189,7 @@ async def accept(db, key, digest, order, detail, files):
 
 @app.on_event("startup")
 async def start():
-    global pool
+    global pool, worker
     ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)
     pool = await asyncpg.create_pool(**db_config(), min_size=1,max_size=3,command_timeout=60)
     async with pool.acquire() as db:
@@ -196,12 +197,64 @@ async def start():
         await db.execute("""CREATE SCHEMA IF NOT EXISTS website_orders;
         CREATE TABLE IF NOT EXISTS website_orders.receipts(
           id text PRIMARY KEY, digest text NOT NULL, lead_id bigint NOT NULL,
-          bytes bigint NOT NULL, created_at timestamptz NOT NULL DEFAULT now())""")
+          bytes bigint NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS website_orders.inbox(
+          id text PRIMARY KEY, digest text NOT NULL, payload bytea,
+          size bigint NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+          lead_id bigint, delivered_at timestamptz,
+          failures integer NOT NULL DEFAULT 0, next_try timestamptz NOT NULL DEFAULT now())""")
+    worker = asyncio.create_task(drain())
 
 @app.on_event("shutdown")
 async def stop():
+    if worker:
+        worker.cancel()
+        try:
+            await worker
+        except asyncio.CancelledError:
+            pass
     if pool:
         await pool.close()
+
+async def enqueue(db, key, digest, data):
+    async with db.transaction():
+        await db.execute("SELECT pg_advisory_xact_lock(82859315004)")
+        old = await db.fetchval("SELECT digest FROM website_orders.inbox WHERE id=$1",key)
+        if old is not None:
+            return 200 if old == digest else 409
+        budget = await db.fetchval("""SELECT coalesce(sum(size),0) FROM website_orders.inbox
+            WHERE payload IS NOT NULL OR created_at > now()-interval '24 hours'""")
+        if budget+len(data) > 512*1024*1024 or shutil.disk_usage(ROOT).free < 2*1024**3:
+            return 503
+        await db.execute("INSERT INTO website_orders.inbox(id,digest,payload,size) VALUES($1,$2,$3,$4)",
+                         key,digest,bytes(data),len(data))
+    return 201
+
+async def drain():
+    while True:
+        try:
+            async with pool.acquire() as db:
+                row = await db.fetchrow("""SELECT id,digest,payload,failures FROM website_orders.inbox
+                    WHERE payload IS NOT NULL AND next_try<=now() ORDER BY next_try,created_at LIMIT 1""")
+                if row:
+                    try:
+                        order, detail, files = parse(row["payload"])
+                        status = await accept(db,row["id"],row["digest"],order,detail,files)
+                        if status not in (200,201):
+                            raise RuntimeError("Order not materialized")
+                        lid = await db.fetchval("SELECT lead_id FROM website_orders.receipts WHERE id=$1",row["id"])
+                        if lid is None:
+                            raise RuntimeError("Missing lead receipt")
+                        await db.execute("""UPDATE website_orders.inbox SET payload=NULL,lead_id=$2,delivered_at=now()
+                            WHERE id=$1""",row["id"],lid)
+                    except Exception as exc:
+                        delay = min(3600, 5*2**min(row["failures"],10))
+                        await db.execute("""UPDATE website_orders.inbox SET failures=failures+1,
+                            next_try=now()+$2*interval '1 second' WHERE id=$1""",row["id"],delay)
+                        print("queue retry:",type(exc).__name__,getattr(exc,"sqlstate",""),flush=True)
+        except Exception as exc:
+            print("queue unavailable:",type(exc).__name__,getattr(exc,"sqlstate",""),flush=True)
+        await asyncio.sleep(2)
 
 def permitted(req):
     # The only public caller is Caddy; no direct port is published.
@@ -261,7 +314,7 @@ async def receive(req: Request):
             return response(400)
         try:
             async with pool.acquire(timeout=10) as db:
-                status = await accept(db,key,digest,order,detail,files)
+                status = await enqueue(db,key,digest,data)
             return response(status,{"accepted":True,"id":key} if status in (200,201) else {})
         except Exception as exc:
             # Never log contact data, payload, secrets, or SQL parameters.
