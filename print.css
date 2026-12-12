@@ -1,0 +1,76 @@
+#printEditor{width:min(1210px,100% - 44px);margin:22px auto 36px}
+#printEditor [hidden]{display:none!important}
+.printTitle,.toolHeader,.printBar,.swatches,.rangeRow,.letter,#letterTools,.printTitle>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.printTitle h1{font:750 clamp(22px,2.1vw,32px) var(--title);letter-spacing:-.04em;margin:0}
+.printTitle{margin-bottom:18px}
+.printTitle button,#addCart,.swatches button{font-weight:750;border:1px solid #d6deea;background:white;border-radius:10px;font-size:14px;padding:10px 15px}
+.printTitle button:hover,#addCart:hover{color:var(--blue)}
+.printLayout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(390px,1fr);align-items:start;gap:18px}
+.canvasPanel,.controls,.printBar{border:1px solid #dfe5ee;border-radius:18px;background:white}
+.canvasPanel{background-color:#e9edf4;background-image:radial-gradient(#bbc5d490 1px, transparent 1px);background-size:16px 16px;display:grid;justify-items:center;position:sticky;top:80px;text-align:center;padding:15px 10px 10px}
+#faces{display:flex;gap:2px;max-width:100%;background:#fff;border-radius:13px;padding:4px;box-shadow:0 2px 6px #15254309}
+#faces button{color:#455064;font-weight:750;padding:11px 16px;position:relative;font-size:14px;border-radius:10px}
+#faces .marked:after{content:'';position:absolute;top:5px;right:5px;width:6px;height:6px;background:#1bac77;border-radius:50%}
+#faces [aria-pressed=true]{color:white;background:#151d2b}
+#faces [aria-pressed=true]:after{background:var(--yellow)}
+.canvasPanel canvas{display:block;touch-action:none;width:min(100%,clamp(355px,100dvh - 350px,650px));aspect-ratio:1;cursor:grab}
+#canvasNote{font-size:13px;line-height:1.45;color:#455368;min-height:22px}
+.controls{padding:24px;min-width:0;font-size:15px}
+.controls :is(input:not([type=checkbox],[type=range],[type=file]),select,textarea){min-width:0;border:1px solid #d6dfea;background:#fafbfc;border-radius:9px;padding:11px 10px;width:100%;font-size:15px}
+.controls select{font-weight:600}
+.productRow{display:flex;gap:12px}.productRow label{font-size:13px;font-weight:700;min-width:0;flex:1}
+.productRow select{margin-top:7px}.productRow #sizeField{flex:0 0 94px}
+.swatches{margin:16px 0 0;gap:7px;justify-content:start}
+.swatches button{display:flex;align-items:center;gap:6px;padding:9px 10px;font-size:13px}
+.swatches i{display:block;width:17px;height:17px;border-radius:100%;background:white;border:1px solid #c0c6d3}
+#black i{background:#12161e}.swatches [aria-pressed=true]{border-color:var(--blue);background:#eff5ff;color:var(--blue)}
+.swatches small{margin-left:auto;font-size:12px;color:#516078;text-align:right}
+.artTools{margin:20px 0 16px;padding:17px 0 20px;border-block:1px solid #e3e7ed}
+.upload{position:relative;color:var(--blue);cursor:pointer;padding:18px 10px;text-align:center;display:grid;gap:5px;border:1px dashed #88a6dd;background:#f2f7ff;border-radius:12px;margin:12px 0;font-weight:800;overflow-wrap:anywhere}
+.upload small{color:#617492;font-weight:500}.upload input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.upload:focus-within{outline:2px solid #1b4fa0}
+.letter #ink{width:53px;height:44px;padding:4px;cursor:pointer;flex:none}
+.controls input[type=range]{accent-color:#1b4fa0;flex:1;min-width:0}
+.rangeRow{font-size:13px;margin:15px 0}.rangeRow output{width:35px}
+#letterTools{margin-top:10px}#letterTools select{width:48%}
+.controls summary{cursor:pointer;font-size:14px;font-weight:700}
+.controls textarea{margin-top:12px;resize:vertical}
+#options label{display:flex;gap:7px;align-items:center;margin-top:8px;font-size:13px}#options span{flex:1}
+.printBar{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));display:flex;z-index:5;box-shadow:0 7px 35px #0e223616;margin-top:16px;padding:14px 22px}
+.printBar strong{display:block;font:700 23px var(--title);letter-spacing:-.04em}
+.printBar small,#breakdown{font-size:13px;color:var(--muted)}
+#breakdown{flex:1;padding:0 14px}#addCart{padding:15px 22px}
+@media(max-width:930px){
+ .printLayout{grid-template-columns:minmax(0,1fr) 350px;gap:12px}
+ .controls{padding:16px}
+ #faces button{font-size:12px;padding:10px}
+}
+@media(max-width:780px){
+ #printEditor{width:min(580px,100% - 20px);margin:12px auto}
+ .printLayout{display:flex;flex-direction:column;align-items:stretch}
+ .canvasPanel{position:static;padding:8px 4px;overflow:hidden}
+ .canvasPanel canvas{width:min(94%,38dvh)}
+ #faces button{font-size:clamp(10px,2.8vw,13px);padding:11px 8px}
+ #canvasNote{font-size:11px;min-height:16px}
+ .printTitle{margin:8px 2px 13px}.printTitle h1{font-size:clamp(15px,4.55vw,21px)}
+ .printTitle button{padding:8px 5px;font-size:12px}.printTitle>div{gap:4px}
+ .artTools{margin:12px 0;padding:13px 0}.upload{padding:12px 8px}
+ .controls :is(select,input,textarea){font-size:16px!important}
+ .printBar{padding:10px 12px;gap:6px;bottom:0;border-radius:15px 15px 0 0;padding-bottom:calc(10px + env(safe-area-inset-bottom));margin-inline:-6px}
+ .printBar #breakdown{display:none}.printBar strong{font-size:17px;white-space:nowrap}.printBar small{font-size:11px}
+ .printBar button,#addCart{padding:12px 13px;font-size:13px;min-height:44px}.printBar button span{display:none}
+}
+@media(max-width:370px){.printBar button,#addCart{padding:11px 7px}#faces button{padding:10px 6px}.controls{padding:12px}.printTitle button{font-size:11px}}
+
+#zoneCost{margin-right:auto;color:#53647a}
+#breakdown{line-height:1.55}
+@media(max-width:780px){
+ .canvasPanel canvas{width:min(95%,32dvh)}
+ .controls{padding:14px}
+ .swatches{margin-top:10px}
+ .swatches button{font-size:12px;padding:8px}
+ .controls .productRow #sizeField{flex-basis:82px}
+ .swatches small{font-size:11px}
+ .artTools{margin-top:10px;padding-top:10px}
+ #faces button{min-height:40px}
+}

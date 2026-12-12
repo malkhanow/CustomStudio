@@ -1,0 +1,64 @@
+body{background:#f5f6fa;font-family:Manrope,sans-serif}
+a{color:inherit;text-decoration:none}
+header{background:white;border-bottom:1px solid #e4e9f2}
+nav,main,footer{width:min(1190px,100% - 48px);margin:auto}
+nav,footer,.blogLogo,.intro,.filters{display:flex;align-items:center;gap:26px}
+nav{height:74px;font-size:15px;font-weight:700}
+.blogLogo{margin-right:auto;gap:10px;font:800 15px/.95 var(--title);letter-spacing:-.04em}
+nav a:hover,nav a[aria-current],.back:hover,footer a:hover,#reset{color:var(--blue)}
+main{padding:42px 0 60px}
+h1,h2{font-family:var(--title);letter-spacing:-.033em;line-height:1.26}
+h1{font-size:clamp(34px,4.2vw,58px);margin:0}
+.intro{justify-content:space-between}
+input{width:310px;max-width:100%;padding:14px 18px;font-size:16px;border:1px solid var(--line);border-radius:14px}
+.filters{gap:7px;flex-wrap:wrap;margin:26px 0}
+.filters button{border:1px solid var(--line);font-size:13px;padding:11px 13px;border-radius:26px;font-weight:650;background:white}
+.filters button:hover{border-color:var(--blue)}
+.filters [aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+#feed,.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.post:not([hidden]){display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:white;transition:box-shadow .3s}
+.post:hover{box-shadow:0 12px 30px #10205312}
+.post img{width:100%;aspect-ratio:1.55;object-fit:cover;object-position:50% 41%}
+.post>div{display:flex;flex-direction:column;align-items:start;flex:1;padding:24px}
+.eyebrow{font-weight:800;font-size:13px;color:var(--blue)}
+.post h2{margin:12px 0;font-size:20px}
+.post p{font-size:15px;color:#516073;line-height:1.6;margin:0 0 20px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.post small{margin-top:auto;color:#637081}
+.post:hover h2{color:var(--blue)}
+#feed:not(.filtered) .post:first-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;border-radius:25px;margin-bottom:12px}
+#feed:not(.filtered) .post:first-child img{height:100%;min-height:320px;max-height:430px}
+#feed:not(.filtered) .post:first-child>div{padding:clamp(20px,4vw,48px);justify-content:center;align-items:start}
+#feed:not(.filtered) .post:first-child h2{font-size:clamp(24px,2.4vw,36px);margin-block:18px}
+#feed:not(.filtered) .post:first-child p{display:block;font-size:17px}
+#feed:not(.filtered) .post:first-child small{margin-top:6px}
+footer{padding:32px 0;justify-content:space-between;border-top:1px solid var(--line);font-size:14px}
+article{max-width:775px;margin:0 auto 60px}
+.back{display:inline-block;margin-bottom:40px;color:var(--muted)}
+article h1{font-size:clamp(29px,4vw,46px);margin:14px 0 22px}
+article p{font:500 18px/1.76 Manrope,sans-serif;margin:12px 0;color:#2c394e}
+article .lead{font-size:21px}
+article img{width:100%;height:auto;max-height:560px;object-fit:contain;display:block;margin:28px 0;background:#e8eaf0;border-radius:18px}
+article img.cover{max-height:460px;object-fit:cover;object-position:50% 40%}
+article h2{margin:36px 0 12px;font-size:24px}
+.action{margin:48px 0 36px;background:#111928;color:white;padding:34px;border-radius:20px}
+.action h2{margin:0 0 20px;max-width:560px}
+.action a{margin:5px 10px 0 0}
+@media(max-width:940px){#feed,.more{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){
+nav,main,footer{width:calc(100% - 30px)}
+nav{gap:14px;height:62px;font-size:13px}
+nav .navLink.highlight{padding:10px;margin:0}
+.blogLogo b,.hideSmall{display:none}
+.intro{align-items:stretch;gap:18px;flex-direction:column}
+input{width:100%}main{padding:26px 0}
+.filters{margin:16px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-block:4px}
+.filters button{white-space:nowrap}
+#feed,.more{grid-template-columns:1fr}
+#feed:not(.filtered) .post:first-child{display:flex;flex-direction:column;margin-bottom:0}
+#feed:not(.filtered) .post:first-child img{min-height:0;max-height:255px}
+#feed:not(.filtered) .post:first-child h2{font-size:21px}
+#feed:not(.filtered) .post:first-child p,article p{font-size:16px}
+.action{padding:22px}.action a{width:100%}
+article h2{font-size:20px}article .lead{font-size:18px}.back{margin-bottom:26px}
+footer{flex-wrap:wrap}
+}

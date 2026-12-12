@@ -83,7 +83,21 @@ def parse(raw):
                 body = base64.b64decode(m.group(1), validate=True)
                 if not body:
                     raise ValueError("empty file")
-                files.append((name, body))
+                is_mockup = (
+                    order["source"] == "constructor"
+                    or (
+                        order["source"] == "cart"
+                        and item["description"].startswith("Макет: ")
+                    )
+                )
+                file_kind = "preview" if (
+                    is_mockup
+                    and (f["name"] == "image-1.png" or re.fullmatch(
+                        r"preview-(?:front|back|left|right)\.png", f["name"]
+                    ))
+                    and body.startswith(b"\x89PNG\r\n\x1a\n")
+                ) else "source"
+                files.append((name, body, file_kind))
                 if len(files) > 500:
                     raise ValueError("too many files")
     detail = "\n".join(["Источник: сайт Custom Studio", "Имя: "+order["name"], "Контакт: "+order["contact"],
@@ -112,7 +126,7 @@ def file_type(body):
 
 async def insert_order(db, order, detail, files, paths):
     stage = await check_stage(db)
-    if shutil.disk_usage(ROOT).free < 2*1024**3 + sum(len(b) for _, b in files):
+    if shutil.disk_usage(ROOT).free < 2*1024**3 + sum(len(b) for _, b, _ in files):
         raise RuntimeError("Storage capacity")
     partner = await db.fetchval("""INSERT INTO partners(name,active,user_id,create_datetime,update_datetime)
         VALUES($1,true,1,now(),now()) RETURNING id""", order["name"])
@@ -143,7 +157,7 @@ async def insert_order(db, order, detail, files, paths):
         SELECT 'Заказ №'||n,n,true,'lead',$1,1,1,1,$2,$3,$4,$5,'https://custom-studio.ru/',now(),now()
         FROM nextval('customstudio_order_number_seq') n RETURNING id""",
         partner, stage["progress"] or 0, order["total"], rich, detail)
-    for name, body in files:
+    for name, body, file_kind in files:
         suffix, mime = file_type(body)
         path = ROOT/(uuid.uuid4().hex+"."+suffix)
         paths.append(path)
@@ -155,9 +169,9 @@ async def insert_order(db, order, detail, files, paths):
             f.flush()
             os.fsync(f.fileno())
         await db.execute("""INSERT INTO attachments(name,res_model,res_id,public,folder,size,checksum,mimetype,storage_id,
-            storage_file_url,show_preview,is_voice,create_datetime)
-            VALUES($1,'leads',$2,false,false,$3,$4,$5,1,$6,$7,false,now())""",
-            name, lid, len(body), hashlib.sha1(body).hexdigest(), mime, str(path), mime.startswith("image/"))
+            storage_file_url,show_preview,is_voice,create_datetime,order_file_kind)
+            VALUES($1,'leads',$2,false,false,$3,$4,$5,1,$6,$7,false,now(),$8)""",
+            name, lid, len(body), hashlib.sha1(body).hexdigest(), mime, str(path), mime.startswith("image/"), file_kind)
     # Flush file directory entries before acknowledging the database transaction.
     fd = os.open(ROOT, os.O_RDONLY | os.O_DIRECTORY)
     try:
@@ -179,7 +193,7 @@ async def accept(db, key, digest, order, detail, files):
             return (200 if prev["digest"] == digest else 409)
         used = await db.fetchval("""SELECT coalesce(sum(bytes),0) FROM website_orders.receipts
                                   WHERE created_at > now()-interval '24 hours'""")
-        size = sum(len(b) for _, b in files)
+        size = sum(len(b) for _, b, _ in files)
         if used+size > 512*1024*1024:
             await tx.rollback()
             return 503

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://custom-studio.ru/sitemap.xml

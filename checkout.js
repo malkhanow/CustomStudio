@@ -1,7 +1,7 @@
 /* Checkout drafts are scoped to a tab. Large artwork stays in IndexedDB. */
 window.checkout = (() => {
   const keys = ['cart','form','orderSource','attachment','orderMockupDataUrl','orderSnapshot','design','designBack',
-    'backEnabled','textFront','textBack','garmentColor','designerServices','cComment','cProduct',
+    'backEnabled','studioDraft','textFront','textBack','garmentColor','designerServices','cComment','cProduct',
     'cSize','cMethod','orderSeed','formSubmitted'];
   let db, tab, previous;
   let storageWarning = false;
@@ -57,9 +57,10 @@ window.checkout = (() => {
   async function submit(state,snapshot,parsePrice) {
     const {form,orderSource} = state;
     if (!form.name.trim() || !form.contact.trim()) throw Error('Введите имя и телефон или Telegram.');
+    if(orderSource==='constructor'&&!snapshot)throw Error('Вернитесь в конструктор и сохраните макет.');
     let positions;
     if (orderSource === 'cart') positions = Object.values(state.cart);
-    else if (orderSource === 'constructor') positions = [{name:snapshot.product,price:snapshot.totalPrice,
+    else if (orderSource === 'constructor') positions = snapshot?.files ? [snapshot] : [{name:snapshot.product,price:snapshot.totalPrice,
       size:snapshot.size,color:snapshot.colorName,method:snapshot.method,printSide:snapshot.printSide,
       qty:1,comment:state.cComment,images:[state.orderMockupDataUrl,state.design.src,state.backEnabled && state.designBack.src]}];
     else positions = [{...form,name:form.product || 'Заявка с сайта'}];
@@ -71,7 +72,7 @@ window.checkout = (() => {
       else total += unit * (p.qty || 1);
       const description = [p.name || p.product,p.size,p.color || p.garmentColorName,p.method,p.printSide,
         p.qty && ('Количество: ' + p.qty),p.price && ('Цена за штуку: ' + p.price),p.comment].filter(Boolean).join(' · ');
-      const files = (p.images || [p.photo]).filter(Boolean).map((src,i) => {
+      const files = p.files || (p.images || [p.photo]).filter(Boolean).map((src,i) => {
         const ext = /^data:image\/(png|jpeg|webp|gif)/i.exec(src)?.[1] || 'bin';
         return {name:'image-' + (i+1) + '.' + ext,src};
       });
