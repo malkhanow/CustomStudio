@@ -27,7 +27,7 @@
   const sizes = d => kind(d)==='shopper' ? [''] : kind(d)==='women'
     ? ['XS','S','M','L','XL','2XL'] : ['S','M','L','XL','2XL','3XL']
   const quantity = d => Object.values(d.quantities).reduce((a,b)=>a+b,0)
-  const sizeText = d => sizes(d).filter(s=>d.quantities[s]).map(s=>s ? s+' × '+d.quantities[s] : d.quantities[s]+' шт.').join(', ')
+  const sizeText = d => Object.entries(d.quantities).map(([s,n])=>s ? s+' × '+n : n+' шт.').join(', ')
   const rub = n => n.toLocaleString('ru-RU')+' ₽'
   const clamp = (n,min,max) => Math.min(max,Math.max(min,n))
   function create(product='Футболка стандарт') {

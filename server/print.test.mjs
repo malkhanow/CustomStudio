@@ -81,6 +81,17 @@ test('formats, multiple sizes and one design fee per position',()=>{
   assert.ok(model.sizes(d).includes('XS'));
 });
 
+test('checkout lists sizes in the same order as the editable rows',()=>{
+  const d=model.create();
+  d.quantities={XL:2,S:3};
+  const first=model.position(d,preview);
+  assert.equal(first.size,'XL × 2, S × 3');
+  assert.equal(first.qty,5);
+  delete d.quantities.XL;
+  assert.equal(model.sizeText(d),'S × 3');
+  assert.equal(model.receipt(d).total,3*650);
+});
+
 test('direct order and mixed cart keep one PNG per mockup, separate originals and identical prices',async()=>{
   const d=model.create();
   d.services.quality=true;

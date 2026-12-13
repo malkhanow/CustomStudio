@@ -1,19 +1,29 @@
 #printEditor{width:min(1360px,100% - 48px);margin:22px auto 42px}
 #printEditor [hidden]{display:none!important}
-.printTitle,.printTitle>div,.batchBar,.batchActions,#variants,#variants button,.toolHeader,.swatches,.rangeRow,.letter,#letterTools,.receiptTitle,.charge,.sizeCount,.stepper,.grandTotal,.checkoutActions,.cartHeading,.itemLinks,.cartButtons,.mobileTotal{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.printTitle,.batchActions,#variants,.variantSelect,.toolHeader,.swatches>div,.rangeRow,.letter,#letterTools,.receiptTitle,.charge,.sizeCount,.stepper,.grandTotal,.checkoutActions,.cartHeading,.itemLinks,.cartButtons,.mobileTotal{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .printTitle h1,.cartHeading h1{font:750 clamp(22px,2.1vw,32px) var(--title);letter-spacing:-.04em;margin:0}
 .printTitle,.cartHeading{margin-bottom:18px}
-.printTitle button,.batchBar button,.swatches button,#sizing button,#addCart{font-weight:750;border:1px solid #d6deea;background:white;border-radius:10px;font-size:14px;padding:10px 15px}
-.printTitle button:hover,.batchBar button:hover,#sizing button:hover,#addCart:hover{color:var(--blue);border-color:#a6badc}
-.batchBar{margin:0 0 16px;align-items:stretch}
-#variants{overflow-x:auto;justify-content:start;padding:2px;gap:8px;scrollbar-width:thin}
-#variants button,.batchActions button{white-space:nowrap;gap:8px}
-#variants small{font-weight:650;color:var(--muted)}
-.batchActions{gap:7px;flex-shrink:0}
-#newItem{color:var(--blue);border-color:#98b3db;background:#ecf3ff}
+.printTitle{justify-content:start;gap:18px}
+.printTitle button,#addCart{font-weight:750;border:1px solid #d6deea;background:white;border-radius:10px;font-size:14px;padding:10px 15px}
+.printTitle button:hover,#addCart:hover{color:var(--blue);border-color:#a6badc}
+.batchActions,#cancelEdit{margin-left:auto}
+#undo,#copyItem{display:flex;align-items:center;gap:7px;border:0;background:none;color:#475369;padding:9px 5px}
+#undo:disabled{visibility:hidden}
+#undo:hover,#copyItem:hover{color:var(--blue)}
+#newItem{color:var(--blue);background:#fff;border-color:#cddbef}
+#newItem:hover{background:#edf4ff}
+#variants{position:relative;overflow-x:auto;justify-content:start;padding:3px;margin:-3px -3px 15px;gap:10px;scrollbar-width:thin}
+.variantCard{position:relative;flex:none}
+.variantSelect{background:white;border:1px solid var(--line);border-radius:13px;font-size:14px;font-weight:800;justify-content:start;width:100%;padding:9px 48px 9px 10px;text-align:left;gap:10px}
+.variantSelect[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 .5px var(--blue);background:#f9fbff}
+.variantSelect img{width:44px;height:46px;object-fit:contain;background:#eef1f6;border-radius:8px}
+.variantSelect small{display:block;color:var(--muted);font-size:12px;font-weight:600;margin-top:3px;max-width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.removeItem,.removeSize{padding:0;display:grid;place-items:center;width:34px;height:34px;line-height:1;font-size:23px;border-radius:50%;font-weight:550;color:#39465b}
+.removeItem{position:absolute;top:4px;right:4px;background:#edf1f7}
+.removeItem:hover,.removeSize:hover{background:#fee8e6;color:#ae3021}
 .printLayout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(355px,1fr) minmax(310px,.84fr);align-items:start;gap:16px}
 .canvasPanel,.controls,.receipt,.orderCard,.cartBottom,.orderList{border:1px solid #dfe5ee;border-radius:18px;background:white;min-width:0}
-.canvasPanel{background-color:#e9edf4;background-image:radial-gradient(#bbc5d490 1px, transparent 1px);background-size:16px 16px;display:grid;grid-template-columns:100%;justify-items:center;position:sticky;top:82px;text-align:center;padding:15px 10px 12px}
+.canvasPanel{background:#e9edf4;display:grid;grid-template-columns:100%;justify-items:center;position:sticky;top:82px;text-align:center;padding:15px 10px 12px}
 #faces{display:flex;gap:2px;max-width:100%;background:#fff;border-radius:13px;padding:4px;box-shadow:0 2px 6px #15254309}
 #faces button{color:#455064;font-weight:750;padding:11px 13px;position:relative;font-size:13px;border-radius:10px;white-space:nowrap}
 #faces .marked:after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;background:#159461;border-radius:50%}
@@ -21,34 +31,43 @@
 #faces [aria-pressed=true]:after{background:var(--yellow)}
 .canvasPanel canvas{display:block;width:min(100%,clamp(340px,100dvh - 230px,660px));aspect-ratio:1;cursor:grab;margin-block:8px;border-radius:10px}
 .canvasPanel canvas:active{cursor:grabbing}
-#canvasNote{font-size:13px;line-height:1.45;color:#455368;min-height:22px}
-.controls{padding:19px;font-size:15px}
+#canvasNote{font-size:13px;line-height:1.45;color:#455368}
+.controls{padding:22px;font-size:15px}
 .controls :is(input:not([type=checkbox],[type=range],[type=file],[type=number]),select,textarea){min-width:0;border:1px solid #d6dfea;background:#fafbfc;border-radius:9px;padding:10px;width:100%;font-size:15px}
 .controls select{font-weight:700;cursor:pointer}
-.toolHeader{font-size:14px;font-weight:800;min-height:22px;gap:6px;margin-bottom:8px}
-.toolHeader small{color:var(--muted);font-weight:650;font-size:12px}
+.toolHeader,.sizeHead,.garmentRow{font-size:14px;font-weight:750}
+.toolHeader{min-height:22px;gap:6px;margin-bottom:8px}
 .toolHeader .danger{padding:0;font-size:12px;color:#8c3838}
-.swatches{margin:10px 0 16px;gap:7px;justify-content:start}
-.swatches button{display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:13px}
-.swatches i,#variants i{display:block;width:17px;height:17px;border-radius:100%;background:white;border:1px solid #c0c6d3}
-#black i{background:#12161e}
-.swatches [aria-pressed=true],#variants [aria-pressed=true],#sizing [aria-pressed=true]{border-color:var(--blue);background:#eff5ff;color:var(--blue);box-shadow:inset 0 0 0 .5px var(--blue)}
-.swatches small{margin-left:auto;font-size:12px;color:#516078;text-align:right}
-#sizing{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:7px}
-#sizing button{padding:8px 0;border-radius:8px;font-size:13px}
-#garment:has(+ [hidden]){margin-bottom:14px}
+.garmentRow{display:flex;gap:18px;margin-bottom:17px}
+.garmentRow label{flex:1;min-width:0}
+#garment,.swatches>div{height:44px;margin-top:7px}
+.swatches>div{gap:10px}
+.swatches button{width:32px;height:32px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #c5ccda}
+#black{background:#181b21;box-shadow:none}
+.swatches [aria-pressed=true]{outline:2px solid var(--blue);outline-offset:2px}
+.sizeHead,#counts .sizeCount{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,46%);align-items:center;gap:12px}
+#sizing.manySizes :is(.sizeHead,.sizeCount){grid-template-columns:minmax(0,1fr) minmax(130px,42%) 34px;gap:8px}
+#counts .sizeCount{padding:0;margin-top:7px}
+#counts select,#counts .stepper{height:44px;font-size:15px}
+#counts .stepper{justify-content:space-between;background:#fafbfc;border-color:#d6dfea}
+#counts .stepper button{height:100%;flex:1}
+#counts .stepper input{font-size:16px}
+#counts .stepper button:disabled{opacity:.34}
+.universal{font-size:14px;color:var(--muted)}
+.addSize{display:inline-flex;position:relative;color:var(--blue);font-size:13px;font-weight:750;padding:9px 0 5px}
+.addSize:hover{text-decoration:underline}
+.addSize:focus-within{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+#addSize{position:absolute;inset:0;height:100%;width:100%;opacity:0;padding:0}
 .sizeCount{padding-block:3px;font-size:13px}
 .stepper{gap:0;border-radius:9px;background:#f2f5fa;border:1px solid #e4e9f1;justify-content:center}
 .stepper button{width:35px;height:33px;font-size:19px;line-height:1;font-weight:650;border-radius:7px}
 .stepper button:hover{background:#e2ebfb;color:var(--blue)}
 .stepper :is(input,span){width:48px;display:block;text-align:center;padding:3px 0;background:none;color:var(--ink);border:0;appearance:textfield;font-weight:800;font-size:14px}
 .stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button{appearance:none;margin:0}
-.artTools{margin:12px 0 14px;padding:14px 0 16px;border-block:1px solid #e3e7ed}
-#zoneCost{margin-right:auto}
-.upload{position:relative;color:var(--blue);cursor:pointer;padding:13px 10px;text-align:center;display:grid;justify-items:center;gap:2px;border:1.5px dashed #88a6dd;background:#f2f7ff;border-radius:12px;margin:10px 0 12px;font-weight:800;overflow-wrap:anywhere;transition:background .15s}
-.upload svg{margin-bottom:3px}.upload span+span{font-size:13px;font-weight:600}
+.artTools{margin:12px 0 17px;padding:18px 0;border-block:1px solid #e3e7ed}
+.upload{position:relative;color:var(--blue);cursor:pointer;padding:16px 14px;display:grid;grid-template-columns:auto minmax(0,auto);align-items:center;justify-content:center;gap:3px 14px;border:1.5px dashed #88a6dd;background:#f2f7ff;border-radius:12px;margin:9px 0 12px;font-weight:800;overflow-wrap:anywhere;transition:background .15s}
+.upload svg{grid-row:span 2}
 .upload small,.controls small{color:var(--muted);font-weight:550;font-size:12px}
-.upload small{margin-top:4px}
 .upload input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .upload:focus-within,.dragOver .upload,.dragOver .canvasPanel{outline:2px solid var(--blue)}
 .dragOver .upload,.upload:hover{background:#e2edff}
@@ -64,17 +83,18 @@
 #options span{flex:1}
 #options input{width:17px;height:17px;accent-color:var(--blue)}
 #designer small{display:block;margin:10px 0}
-#download{display:flex;align-items:center;justify-content:center;gap:9px;margin:16px 0 6px;width:100%;border-radius:11px;min-height:52px;font-weight:800;font-size:16px;color:#fff;background:var(--blue)}
+#download{display:flex;align-items:center;justify-content:center;gap:9px;margin:18px 0 0;width:100%;border-radius:11px;min-height:52px;font-weight:800;font-size:16px;color:#fff;background:var(--blue)}
 #download:hover{background:#103d88}
-#downloadNote{display:block;text-align:center}
-.receipt{padding:20px;position:sticky;top:82px;box-shadow:0 8px 26px #15254307}
+#downloadNote{display:block;text-align:center;margin-top:6px}
+.receipt{padding:22px;position:sticky;top:82px}
 .receiptTitle h2,.grandTotal strong{font:700 18px var(--title);letter-spacing:-.04em;margin:0}
 .receiptTitle>span{font-size:12px;background:#edf3ff;padding:5px 9px;border-radius:8px;color:var(--blue);font-weight:800;white-space:nowrap}
 .ticket{padding-block:16px;border-bottom:1px dashed #c3ccdc}
-.ticketName{font-weight:800;padding:0;text-align:left;font-size:15px}
-.ticketName:hover{color:var(--blue)}
-.ticket.selected:not(:only-child) .ticketName{color:var(--blue)}
-.ticketMeta{color:var(--muted);font-size:13px;margin:4px 0 12px}
+.ticketName{font-weight:800;padding:0;text-align:left;font-size:15px;color:var(--ink)}
+.ticket.selected .ticketName,button.ticketName:hover{color:var(--blue)}
+.ticketMeta{color:var(--muted);font-size:13px;margin:5px 0 0}
+.ticketMeta:not(:last-child){margin-bottom:13px}
+.charge.ticketHead{margin:0}
 .charge{font-size:13px;color:#475369;margin-top:7px;align-items:baseline;line-height:1.35}
 .charge b{color:#182332;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
 .charge small{display:block;color:#667288;font-size:12px;margin-top:2px}
@@ -142,17 +162,20 @@
  .canvasPanel canvas{width:min(96%,40dvh);margin-block:4px}
  #faces button{font-size:clamp(10px,2.95vw,13px);padding:11px 8px}
  #canvasNote{font-size:11px;min-height:16px}
- .printTitle{margin:6px 2px 10px}
+ .printTitle{margin:6px 2px 12px;gap:5px}
  .printTitle h1{font-size:clamp(16px,4.55vw,21px)}
- .printTitle button{padding:8px 6px;font-size:12px}
- .printTitle>div{gap:4px;flex-wrap:wrap;justify-content:end}
- .batchBar{margin-bottom:10px;display:block}
- #variants button,.batchActions button{padding:9px;font-size:13px}
- .batchActions{margin-top:5px}
- .batchActions button{flex:auto}
- .controls{padding:14px}
- .artTools{margin:12px 0;padding:13px 0}
- .upload{padding:12px 8px}
+ .printTitle button{padding:10px;font-size:13px}
+ #copyItem span,#undo span{display:none}
+ #undo,#copyItem{padding:8px;justify-content:center;min-height:38px;min-width:36px}
+ .batchActions{gap:5px}
+ .variantSelect{font-size:13px;padding:9px 48px 9px 8px;gap:8px}
+ .variantSelect img{width:40px;height:42px}
+ #variants{margin-bottom:9px}
+ .controls{padding:17px}
+ .garmentRow{gap:14px;margin-bottom:12px}
+ .artTools{margin:10px 0 14px;padding:14px 0}
+ .upload{padding:13px 10px}
+ #cancelEdit{font-size:12px;padding:9px}
  .controls :is(select,input,textarea){font-size:16px!important}
  .stepper button{width:40px;height:38px}
  .mobileTotal{bottom:0;margin-inline:-6px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-radius:15px 15px 0 0}
@@ -169,13 +192,23 @@
  .cartButtons .solid{padding:12px 16px}
  .cartHeading .textLink{font-size:13px}
 }
+@media(max-width:425px){
+ #newItem{font-size:12px;padding:10px 7px}
+ .printTitle{gap:3px}
+ .batchActions{gap:0}
+ #undo,#copyItem{padding:6px;min-width:31px}
+ #cancelEdit{max-width:115px;padding:5px}
+}
 @media(max-width:370px){
- #qtyNote{max-width:100px;text-align:right}
  #faces button{padding:10px 5px}
- .batchActions button{font-size:12px;padding:9px 5px}
+ .printTitle h1{font-size:14px}
+ .printTitle{margin-inline:0}
+ #newItem{font-size:11px;padding:10px 5px}
  .controls{padding:12px}
- .swatches button{font-size:12px;padding:8px}
- .swatches small{font-size:11px}
+ .garmentRow{gap:10px}
+ .swatches button{width:28px;height:28px}
+ #garment{padding-inline:6px;font-size:14px!important}
+ .toolHeader .danger{font-size:11px}
  .orderCard{grid-template-columns:62px minmax(0,1fr) 32px}
  .receiptTitle h2{font-size:16px}
  #quickCart{padding:11px 15px}

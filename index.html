@@ -6,14 +6,14 @@
 <meta name="description" content="Печать на футболках, худи и шопперах в Санкт-Петербурге. Выберите изделие, добавьте принт в конструкторе и узнайте стоимость.">
 <link rel="stylesheet" href="/fonts.css?v=studio2">
 <link rel="stylesheet" href="/studio.css">
-<link rel="stylesheet" href="/print.css?v=studio2">
+<link rel="stylesheet" href="/print.css?v=studio3">
 <link rel="icon" href="/static/d8290e55.png">
 <script src="/checkout.js?v=studio2" defer></script>
 <script src="/static/react.js" defer></script>
 <script src="/static/react-dom.js" defer></script>
-<script src="/print-model.js?v=studio2" defer></script>
+<script src="/print-model.js?v=studio3" defer></script>
 <script src="/print-render.js?v=studio2" defer></script>
-<script src="/print.js?v=studio2" defer></script>
+<script src="/print.js?v=studio3" defer></script>
 <script src="/start.js" defer></script>
 <script src="/metrics.js" defer></script>
 </head>
@@ -1800,7 +1800,7 @@ class Component extends DCLogic {
       cartCount: Object.values(this.state.cart).reduce((sum, it) => sum + it.qty, 0),
       cartItems: rows.map(([id,it],index) => {
         const isMockup=it.type==='mockup';
-        const quantities=it.design ? window.studioPrint.sizes(it.design).filter(s=>it.design.quantities[s]) : [it.size];
+        const quantities=it.design ? Object.keys(it.design.quantities) : [it.size];
         const unit=this.parsePrice(it.price);
         const details=it.charges ? it.charges.map(c=>({
           label:(c.id?'Печать · '+c.label:c.once?c.label:'Изделие')+(it.qty>1&&!c.once?' · '+rub(c.amount)+' × '+it.qty:''),

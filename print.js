@@ -1,7 +1,7 @@
 (() => {
   'use strict'
-  const {products,services,sides,kind,arm,ids,has,printed,color,sizes,quantity,sizeText,rub,clamp,
-    create,changeProduct,zone,printCharge,receipt,position}=window.studioPrint
+  const {products,services,sides,kind,ids,has,printed,color,sizes,sizeText,rub,clamp,
+    create,changeProduct,zone,photo,receipt,position}=window.studioPrint
   const {fonts,localFonts,fontName,renderer,pointer}=window.studioRender
   const fileData=f=>new Promise((resolve,reject)=>{
     const reader=new FileReader()
@@ -60,15 +60,18 @@
     root.innerHTML=`
       <div class="printTitle">
         <h1>Конструктор</h1>
-        <div><button id="cancelEdit" hidden>Вернуться в корзину</button><button id="undo" title="Ctrl + Z">↶ Отменить</button></div>
-      </div>
-      <div class="batchBar">
-        <div id="variants" role="group" aria-label="Изделия заказа"></div>
+        <button id="undo" aria-label="Отменить действие" title="Отменить действие (Ctrl + Z)">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h10a6 6 0 0 1 0 12h-2M9 5l-5 5 5 5"/></svg><span>Отменить</span>
+        </button>
+        <button id="cancelEdit" hidden>Вернуться в корзину</button>
         <div class="batchActions">
+          <button id="copyItem" title="Сделать копию изделия с этим макетом" aria-label="Сделать копию">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg><span>Сделать копию</span>
+          </button>
           <button id="newItem">＋ Добавить изделие</button>
-          <button id="copyItem" title="Скопировать макет, чтобы изменить цвет, модель или размер">Сделать копию</button>
         </div>
       </div>
+      <div id="variants" role="group" aria-label="Изделия заказа" hidden></div>
       <div class="printLayout">
         <section class="canvasPanel" aria-label="Предпросмотр">
           <div id="faces" role="group" aria-label="Сторона изделия"></div>
@@ -76,19 +79,24 @@
           <div id="canvasNote" role="status"></div>
         </section>
         <div class="controls">
-          <div class="toolHeader"><label for="garment">Изделие</label><button class="textLink danger" id="removeItem">Удалить изделие</button></div>
-          <select id="garment"></select>
-          <div class="swatches"><button id="white"><i></i>Белый</button><button id="black"><i></i>Чёрный</button><small id="density"></small></div>
-          <div class="toolHeader"><strong id="sizeLabel">Размеры и количество</strong><small id="qtyNote"></small></div>
-          <div id="sizing" role="group" aria-labelledby="sizeLabel"></div>
-          <div id="counts"></div>
+          <div class="garmentRow">
+            <label for="garment">Изделие<select id="garment"></select></label>
+            <div class="swatches" role="group" aria-label="Цвет изделия">
+              <span>Цвет</span>
+              <div><button id="white" aria-label="Белый" title="Белый"></button><button id="black" aria-label="Чёрный" title="Чёрный"></button></div>
+            </div>
+          </div>
+          <div id="sizing">
+            <div class="sizeHead"><span id="sizeLabel">Размер</span><span>Количество</span></div>
+            <div id="counts"></div>
+            <label class="addSize">＋ Добавить размер<select id="addSize" aria-label="Добавить размер"></select></label>
+          </div>
           <div class="artTools">
-            <div class="toolHeader"><strong id="activeSide"></strong><small id="zoneCost"></small><button class="textLink danger" id="removePrint">Удалить принт</button></div>
-            <label class="upload" id="dropzone">
+            <div class="toolHeader"><strong id="activeSide"></strong><button class="textLink danger" id="removePrint">Удалить принт</button></div>
+            <label class="upload" id="dropzone" title="PNG, JPG, WebP или SVG до 20 МБ">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
               <span id="uploadName">Загрузить принт</span>
-              <span>или перетащи файл сюда</span>
-              <small>PNG, JPG, WebP или SVG · до 20 МБ</small>
+              <small>или перетащи файл сюда</small>
               <input type="file" id="art" accept="image/png,image/jpeg,image/webp,image/svg+xml">
             </label>
             <label id="zoomWrap" class="rangeRow">Масштаб<input id="zoom" type="range" min="6" max="100"><output id="amount"></output></label>
@@ -100,13 +108,13 @@
             <div id="options"></div><small>Услуги считаем один раз для этого макета.</small>
           </details>
           <button id="download"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></svg> Скачать макет</button>
-          <small id="downloadNote">Все стороны с принтом в одном PNG</small>
+          <small id="downloadNote" hidden></small>
         </div>
         <section class="receipt" id="receipt" aria-label="Расчёт стоимости">
           <div class="receiptTitle"><h2>Состав заказа</h2><span id="pieces"></span></div>
           <div id="breakdown"></div>
           <div class="grandTotal"><span>Итого</span><strong id="total" aria-live="polite"></strong></div>
-          <p>Формат печати ориентировочный. Студия подтвердит стоимость перед оплатой.</p>
+          <p>Уточним стоимость перед оплатой.</p>
           <div class="checkoutActions"><button id="addCart">В корзину</button><button class="solid" id="buy">Заказать</button></div>
         </section>
       </div>
@@ -136,7 +144,7 @@
     fillFonts()
     localFonts().then(()=>{if(!dead){fillFonts();refresh()}})
     function notice(msg=''){
-      $('#canvasNote').textContent=msg || (has(current())?'Перетащи рисунок или надпись внутри рамки':'Перетащи файл на изделие или выбери на устройстве')
+      $('#canvasNote').textContent=msg || (has(current())?'Перетащи рисунок или надпись внутри рамки':'')
     }
     function error(msg=''){
       $('#editorAlert').hidden=!msg
@@ -164,26 +172,52 @@
     function undo(){
       if(loading||!history.length)return
       draft=history.pop();side=draft.side;select(draft.active)
-      focusOp=null;refresh();sync()
+      focusOp=null;refresh();revealVariant();sync()
     }
     function showStep(index){
       if(loading)return
       select(index);refresh();sync()
-      if($('.batchBar').getBoundingClientRect().top<72) $('.batchBar').scrollIntoView({block:'start'})
-      $('#variants').children[index].scrollIntoView({block:'nearest',inline:'nearest'})
+      if($('.printTitle').getBoundingClientRect().top<72) $('.printTitle').scrollIntoView({block:'start'})
+      revealVariant()
+    }
+    function revealVariant(){
+      const strip=$('#variants')
+      if(strip.hidden)return
+      const item=strip.children[draft.active]
+      if(item.offsetLeft<strip.scrollLeft)strip.scrollLeft=item.offsetLeft
+      else if(item.offsetLeft+item.offsetWidth>strip.scrollLeft+strip.clientWidth)
+        strip.scrollLeft=item.offsetLeft+item.offsetWidth-strip.clientWidth
+    }
+    function removeItem(index){
+      if(draft.items.length===1)return
+      change(()=>{
+        draft.items.splice(index,1)
+        const next=index<draft.active?draft.active-1:draft.active
+        select(Math.min(next,draft.items.length-1))
+      })
+      revealVariant()
     }
     function variants(){
-      $('#variants').replaceChildren(...draft.items.map((it,index)=>{
+      const strip=$('#variants'), single=draft.items.length===1
+      strip.hidden=single
+      $('#downloadNote').hidden=single
+      $('#downloadNote').textContent='Изделие №'+(draft.active+1)+' · все стороны в одном PNG'
+      if(single){strip.replaceChildren();return}
+      strip.replaceChildren(...draft.items.map((it,index)=>{
+        const card=node('div','variantCard')
         const b=button('',()=>showStep(index))
-        const dot=node('i')
-        dot.style.background=kind(it)==='vest'?'#d7f628':it.black?'#151923':'white'
-        b.append(dot,node('span','', (index+1)+'. '+it.product),node('small','',quantity(it)+' шт.'))
-        b.title=color(it)+' · '+sizeText(it)
+        const thumb=node('img'),src=photo(it,'front')
+        thumb.alt='';thumb.src=window.studioThumbs?.[src]||src
+        const label=node('span','', (index+1)+'. '+it.product)
+        label.append(node('small','',color(it)+' · '+sizeText(it)))
+        b.className='variantSelect'
+        b.append(thumb,label)
         pressed(b,index===draft.active)
-        return b
+        const remove=button('×',()=>removeItem(index),'Удалить изделие №'+(index+1)+' — '+it.product)
+        remove.className='removeItem';remove.title='Удалить это изделие'
+        card.append(b,remove)
+        return card
       }))
-      $('#removeItem').hidden=draft.items.length===1
-      $('#downloadNote').textContent=draft.items.length===1?'Все стороны с принтом в одном PNG':'Изделие №'+(draft.active+1)+' · все стороны с принтом в одном PNG'
     }
     function add(copy){
       change(()=>{
@@ -191,15 +225,11 @@
         select(draft.items.length-1)
         if(!copy)side='front'
       })
-      $('#variants').lastElementChild.scrollIntoView({block:'nearest',inline:'end'})
+      revealVariant()
       $('#garment').focus({preventScroll:true})
     }
     $('#newItem').onclick=()=>add(false)
     $('#copyItem').onclick=()=>add(true)
-    $('#removeItem').onclick=()=>change(()=>{
-      draft.items.splice(draft.active,1)
-      select(Math.min(draft.active,draft.items.length-1))
-    })
     $('#garment').onchange=e=>change(()=>{
       changeProduct(d,e.target.value)
       if(!ids(d).includes(side))side='front'
@@ -214,80 +244,108 @@
       d.black=key==='black'
       resetInk()
     })
-    function setQty(size,n){
-      const count=clamp(Math.trunc(Number(n))||0,0,9999)
-      if(!count&&quantity(d)===d.quantities[size]){
-        refresh()
-        return error('Оставь хотя бы один размер или выбери другой.')
-      }
-      change(()=>{
-        if(count)d.quantities[size]=count
-        else delete d.quantities[size]
-      })
+    $('#addSize').onchange=e=>{
+      const size=e.target.value
+      if(size&&!d.quantities[size])change(()=>{d.quantities[size]=1})
     }
     function sizing(){
-      const list=sizes(d), counts=d.quantities
-      $('#sizeLabel').textContent=list.length===1?'Количество':'Размеры и количество'
-      $('#qtyNote').textContent=(list.length>1?'Можно несколько · ':'')+quantity(d)+' шт.'
-      $('#sizing').hidden=list.length===1
-      $('#sizing').replaceChildren(...list.map(s=>{
-        const b=button(s,()=>setQty(s,counts[s]?0:1))
-        pressed(b,!!counts[s])
-        return b
-      }))
-      $('#counts').replaceChildren(...list.filter(s=>counts[s]).map(s=>{
+      const counts=d.quantities, list=sizes(d), chosen=Object.keys(counts)
+      const available=list.filter(s=>!counts[s])
+      const multi=chosen.length>1
+      $('#sizing').classList.toggle('manySizes',multi)
+      $('#sizeLabel').textContent=list.length===1?'':'Размер'
+      $('.addSize').hidden=!available.length
+      const placeholder=new Option('Добавить размер','',true,true)
+      placeholder.disabled=true
+      $('#addSize').replaceChildren(placeholder,...available.map(s=>new Option(s,s)))
+      $('#counts').replaceChildren(...chosen.map((s,i)=>{
         const label=s||'Шоппер'
-        const row=node('div','sizeCount'),stepper=node('div','stepper')
+        const row=node('div','sizeCount'), stepper=node('div','stepper')
+        if(s){
+          const select=node('select')
+          select.setAttribute('aria-label','Размер '+(i+1))
+          for(const size of list){
+            if(size===s||!counts[size])select.add(new Option(size,size,false,size===s))
+          }
+          select.disabled=available.length===0
+          select.onchange=()=>{
+            const next=select.value
+            if(s===next||!available.includes(next))return
+            change(()=>{
+              // Keep the row in place, including its quantity.
+              d.quantities=Object.fromEntries(chosen.map(k=>[k===s?next:k,counts[k]]))
+            })
+          }
+          row.append(select)
+        }else row.append(node('span','universal','Без размера'))
         const input=node('input')
         input.type='number';input.inputMode='numeric';input.min='1';input.max='9999'
         input.setAttribute('aria-label','Количество '+label)
-        input.value=counts[s]
         input.onfocus=()=>input.select()
         input.onkeydown=e=>{if(e.key==='Enter')input.blur()}
+        function limits(){
+          dec.disabled=counts[s]===1
+          inc.disabled=counts[s]===9999
+        }
+        function adjust(delta){
+          const next=counts[s]+delta
+          if(next<1||next>9999||loading)return
+          remember()
+          counts[s]=next;input.value=next
+          limits();variants();breakdown();sync()
+        }
+        const dec=button('−',()=>adjust(-1),'Уменьшить '+label)
+        const inc=button('+',()=>adjust(1),'Увеличить '+label)
+        input.value=counts[s]
+        limits()
         input.oninput=()=>{
           const n=Number(input.value)
-          if(!Number.isInteger(n)||n<1||n>9999)return
+          if(!Number.isInteger(n)||n<1||n>9999||n===counts[s])return
           if(focusOp!=='qty'){remember();focusOp='qty'}
           counts[s]=n
-          $('#qtyNote').textContent=(list.length>1?'Можно несколько · ':'')+quantity(d)+' шт.'
-          dec.disabled=quantity(d)===1;inc.disabled=n===9999
-          variants();breakdown()
+          limits();variants();breakdown()
         }
         input.onblur=()=>{
           input.value=counts[s]
           if(focusOp==='qty'){focusOp=null;sync()}
         }
-        const dec=button('−',()=>setQty(s,counts[s]-1),'Уменьшить '+label)
-        dec.disabled=quantity(d)===1
-        const inc=button('+',()=>setQty(s,counts[s]+1),'Увеличить '+label)
-        inc.disabled=counts[s]>=9999
         stepper.append(dec,input,inc)
-        row.append(node('b','',s?'Размер '+s:'Без размера'),stepper)
+        row.append(stepper)
+        if(multi){
+          const remove=button('×',()=>change(()=>{delete counts[s]}),'Удалить размер '+s)
+          remove.className='removeSize'
+          remove.title='Убрать размер '+s
+          row.append(remove)
+        }
         return row
       }))
     }
     let activeTicket=-1
     function breakdown(){
       let total=0,pieces=0,estimate=false
+      const multi=draft.items.length>1
       $('#breakdown').replaceChildren(...draft.items.map((it,index)=>{
         const bill=receipt(it), block=node('div','ticket')
-        block.classList.toggle('selected',index===draft.active)
-        const title=button((index+1)+'. '+it.product,()=>showStep(index))
+        const selected=index===draft.active
+        const title=multi?button((index+1)+'. '+it.product,()=>showStep(index)):node('strong','',it.product)
         title.className='ticketName'
+        const head=node('div','charge ticketHead')
         const meta=node('div','ticketMeta',color(it)+' · '+sizeText(it))
-        block.append(title,meta)
-        for(const row of bill.charges){
-          const line=node('div','charge')
-          const mult=!row.once&&bill.qty>1
-          const label=node('span','',row.id?'Печать · '+row.label:row.once?row.label:'Изделие')
-          if(mult)label.append(node('small','',rub(row.amount)+' × '+bill.qty))
-          line.append(label,node('b','',(row.once?'от ':'')+rub(row.amount*(row.once?1:bill.qty))))
-          block.append(line)
-        }
-        if(draft.items.length>1){
-          const sub=node('div','charge subtotal')
-          sub.append('За '+bill.qty+' шт.',node('b','',(bill.serviceFee?'от ':'')+rub(bill.total)))
-          block.append(sub)
+        const cost=(bill.serviceFee?'от ':'')+rub(bill.total)
+        const [base,...extras]=bill.charges
+        if(multi&&selected)block.classList.add('selected')
+        head.append(title,node('b','',multi?cost:rub(base.amount*bill.qty)))
+        block.append(head,meta)
+        if(selected){
+          const itemizeBase=multi&&extras.length>0
+          if(!itemizeBase&&bill.qty>1)meta.append(' · по '+rub(base.amount))
+          for(const row of itemizeBase?bill.charges:extras){
+            const line=node('div','charge')
+            const label=node('span','',row.id?'Печать · '+row.label:row.once?row.label:'Изделие')
+            if(!row.once&&bill.qty>1)label.append(node('small','',rub(row.amount)+' × '+bill.qty))
+            line.append(label,node('b','',(row.once?'от ':'')+rub(row.amount*(row.once?1:bill.qty))))
+            block.append(line)
+          }
         }
         total+=bill.total;pieces+=bill.qty;estimate||=!!bill.serviceFee
         return block
@@ -315,23 +373,21 @@
         pressed(b,side===id)
         b.classList.toggle('marked',has(d.zones[id]))
       }
-      $('#activeSide').textContent=sides[side]
+      $('#activeSide').textContent={front:'Принт спереди',back:'Принт на спине',left:'Принт на левом рукаве',right:'Принт на правом рукаве'}[side]
       $('#removePrint').hidden=!z.src
       $('#uploadName').textContent=z.src?'Заменить · '+z.name:'Загрузить принт'
       $('#zoomWrap').hidden=!z.src;$('#zoom').value=Math.round(z.w*100)
       $('#amount').textContent=$('#zoom').value+'%'
       $('#letters').value=z.text;$('#letterTools').hidden=!z.text;$('#ink').value=z.color
+      $('#ink').hidden=!z.text
       $('#font').value=fontName(z.font);$('#font').style.fontFamily='"'+fontName(z.font)+'"'
       $('#fontSize').value=Math.round(z.size*100)
-      const charge=printCharge(d,side)
-      $('#zoneCost').textContent=has(z)?charge.format+' · '+rub(charge.amount):''
       error();notice();draw();breakdown()
     }
     function refresh(){
       if(dead)return
       $('#garment').value=d.product
       $('.swatches').hidden=kind(d)==='vest'
-      $('#density').textContent=(kind(d)==='tee'?'180 г/м² · ':'')+rub(products[d.product].price)
       for(const key of ['white','black'])pressed($('#'+key),(key==='black')===d.black)
       $('#instructions').value=d.comment
       for(const el of root.querySelectorAll('#options input'))el.checked=d.services[el.value]||false
@@ -364,7 +420,7 @@
     function lock(on){
       loading=on
       root.setAttribute('aria-busy',String(on))
-      for(const el of root.querySelectorAll('.controls,.receipt,.printTitle,.batchBar,.mobileTotal'))el.inert=on
+      for(const el of root.querySelectorAll('.controls,.receipt,.printTitle,#variants,.mobileTotal'))el.inert=on
     }
     async function upload(f){
       if(!f||loading)return
