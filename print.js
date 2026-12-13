@@ -55,6 +55,13 @@
     const editId=state.studioEdit?.id, editing=!!state.cart[editId]?.design
     let draft=editing?copyDraft(state.studioEdit.draft):restore(state)
     let d=draft.items[draft.active], side=draft.side||'front'
+    // Browsing views should not rewrite a draft containing megabytes of artwork.
+    const viewKey='studio-face-'+(editing?editId:'draft')
+    try{side=sessionStorage.getItem(viewKey)||side}catch{}
+    if(!ids(d).includes(side))side='front'
+    function clearView(){
+      try{sessionStorage.removeItem(viewKey)}catch{}
+    }
     let loading=false,dead=false,epoch=0,gesture=null,focusOp=null,hits=[]
     const current=()=>d.zones[side]
     root.innerHTML=`
@@ -75,7 +82,9 @@
       <div class="printLayout">
         <section class="canvasPanel" aria-label="Предпросмотр">
           <div id="faces" role="group" aria-label="Сторона изделия"></div>
-          <canvas width="1000" height="1000" tabindex="0" aria-label="Перетащи принт мышью или пальцем"></canvas>
+          <div class="previewWindow"><div class="previewTrack">
+            <canvas width="1000" height="1000" tabindex="0" aria-label="Перетащи принт мышью или пальцем"></canvas>
+          </div></div>
           <div id="canvasNote" role="status"></div>
         </section>
         <div class="controls">
@@ -120,7 +129,8 @@
       </div>
       <div id="editorAlert" role="alert" hidden></div>
       <div class="mobileTotal"><button id="seeReceipt">Состав заказа ↗<strong></strong></button><button id="quickCart" class="solid">В корзину</button></div>`
-    const $=sel=>root.querySelector(sel),canvas=$('canvas'),ctx=canvas.getContext('2d')
+    const $=sel=>root.querySelector(sel),faces=$('#faces'),track=$('.previewTrack')
+    let canvas=$('canvas')
     for(const [key,[label,amount]] of Object.entries(services)){
       const row=node('label'), box=node('input')
       box.type='checkbox';box.value=key
@@ -129,11 +139,35 @@
       $('#options').append(row)
     }
     for(const name of Object.keys(products))$('#garment').add(new Option(name,name))
+    const faceOrder=Object.keys(sides)
     for(const [id,name] of Object.entries(sides)){
-      const b=button(name,()=>{if(!loading){side=id;refresh();sync()}})
+      const b=button('',()=>{
+        if(loading||gesture)return
+        if(side===id){
+          if(!shown){notice();draw()}
+          return
+        }
+        side=id
+        faces.classList.add('moving')
+        tools(false)
+        try{sessionStorage.setItem(viewKey,side)}catch{}
+      })
+      b.append(node('span','',name))
       b.dataset.face=id
-      $('#faces').append(b)
+      faces.append(b)
     }
+    function alignFace(){
+      const active=faces.querySelector('[aria-pressed=true]')
+      if(!active)return
+      const {offsetLeft,offsetWidth}=active
+      faces.style.setProperty('--face-x',offsetLeft+'px')
+      faces.style.setProperty('--face-width',offsetWidth+'px')
+    }
+    const faceObserver=new ResizeObserver(()=>{
+      faces.classList.remove('moving')
+      alignFace()
+    })
+    for(const b of faces.children)faceObserver.observe(b)
     function fillFonts(){
       $('#font').replaceChildren(...Object.keys(fonts).map(name=>{
         const option=new Option(name,name)
@@ -152,6 +186,7 @@
     }
     function sync(){
       draft.side=side
+      clearView()
       const copy=copyDraft(draft)
       app.setState(editing?{studioEdit:{id:editId,draft:copy}}:{studioDraft:copy})
     }
@@ -240,10 +275,16 @@
         if(!z.customInk&&['#151923','#ffffff'].includes(z.color))z.color=d.black?'#ffffff':'#151923'
       }
     }
-    for(const key of ['white','black'])$('#'+key).onclick=()=>change(()=>{
+    for(const key of ['white','black'])$('#'+key).onclick=()=>{
+      if(loading||gesture||d.black===(key==='black'))return
+      remember()
       d.black=key==='black'
       resetInk()
-    })
+      updateColor();variants();tools();sync()
+    }
+    function updateColor(){
+      for(const key of ['white','black'])pressed($('#'+key),(key==='black')===d.black)
+    }
     $('#addSize').onchange=e=>{
       const size=e.target.value
       if(size&&!d.quantities[size])change(()=>{d.quantities[size]=1})
@@ -358,21 +399,80 @@
       }
       activeTicket=draft.active
     }
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+    let shown=null,slide=null,from=0
+    // Keep the new view at slot zero. Rebase an interrupted slide at its
+    // current screen position, so a second tap can also reverse the motion.
+    function moveTrack(direction){
+      const progress=slide?.effect.getComputedTiming().progress??1
+      from=direction+from*(1-progress)
+      slide?.cancel()
+      for(const layer of [...track.children]){
+        if(layer===canvas)continue
+        const slot=Number(layer.dataset.slot||0)-direction
+        // Include intermediate views even if they are still off-screen.
+        if(slot*from>=0||Math.abs(slot)>Math.ceil(Math.abs(from)))layer.remove()
+        else{
+          layer.dataset.slot=slot
+          layer.style.left=slot*100+'%'
+        }
+      }
+      slide=track.animate([
+        {transform:'translate3d('+from*100+'%,0,0)'},
+        {transform:'translate3d(0,0,0)'}
+      ],{duration:340*Math.min(1,Math.sqrt(Math.abs(from))),easing:'cubic-bezier(.32,.12,.23,1)'})
+      slide.onfinish=event=>{
+        if(slide!==event.target)return
+        slide=null
+        for(const layer of [...track.children])if(layer.dataset.slot)layer.remove()
+      }
+    }
+    function present(next){
+      const old=canvas
+      canvas=next
+      old.tabIndex=-1
+      old.setAttribute('aria-hidden','true')
+      track.append(next)
+      if(reduced.matches||!track.animate){
+        slide?.cancel()
+        slide=null
+        track.replaceChildren(next)
+      }else if(shown.side!==side){
+        moveTrack(Math.sign(faceOrder.indexOf(side)-faceOrder.indexOf(shown.side)))
+      }else{
+        next.animate([{opacity:0},{opacity:1}],{duration:200,easing:'ease-in-out'}).onfinish=()=>old.remove()
+      }
+    }
     function draw(){
       const seq=++epoch
       const visible=()=>!dead&&seq===epoch
-      paint.render(d,side,ctx,visible).then(boxes=>{if(visible())hits=boxes})
-        .catch(()=>{if(visible())notice('Не удалось загрузить изображение. Проверь файл и соединение.')})
+      const changing=shown&&(shown.side!==side||shown.black!==d.black||shown.product!==d.product)
+      const next=changing?canvas.cloneNode(false):canvas
+      if(changing)hits=[]
+      paint.render(d,side,next.getContext('2d'),visible).then(boxes=>{
+        if(!visible())return
+        if(changing)present(next)
+        shown={side,black:d.black,product:d.product}
+        hits=boxes
+      }).catch(()=>{
+        if(!visible())return
+        shown=null
+        canvas.getContext('2d').clearRect(0,0,1000,1000)
+        notice('Не удалось загрузить изображение. Проверь файл и соединение.')
+      })
     }
-    function tools(){
+    function tools(reprice=true){
       const z=current()
-      canvas.style.touchAction=has(z)?'none':'pan-y'
-      for(const b of $('#faces').children){
+      track.style.touchAction=has(z)?'none':'pan-y'
+      const available=ids(d)
+      const realign=faces.querySelector('[aria-pressed=true]')?.dataset.face!==side
+      for(const b of faces.children){
         const id=b.dataset.face
-        b.hidden=!ids(d).includes(id)
+        b.hidden=!available.includes(id)
         pressed(b,side===id)
         b.classList.toggle('marked',has(d.zones[id]))
       }
+      if(realign)alignFace()
       $('#activeSide').textContent={front:'Принт спереди',back:'Принт на спине',left:'Принт на левом рукаве',right:'Принт на правом рукаве'}[side]
       $('#removePrint').hidden=!z.src
       $('#uploadName').textContent=z.src?'Заменить · '+z.name:'Загрузить принт'
@@ -382,17 +482,19 @@
       $('#ink').hidden=!z.text
       $('#font').value=fontName(z.font);$('#font').style.fontFamily='"'+fontName(z.font)+'"'
       $('#fontSize').value=Math.round(z.size*100)
-      error();notice();draw();breakdown()
+      error();notice();draw()
+      if(reprice)breakdown()
     }
     function refresh(){
       if(dead)return
       $('#garment').value=d.product
       $('.swatches').hidden=kind(d)==='vest'
-      for(const key of ['white','black'])pressed($('#'+key),(key==='black')===d.black)
+      updateColor()
       $('#instructions').value=d.comment
       for(const el of root.querySelectorAll('#options input'))el.checked=d.services[el.value]||false
       $('#undo').disabled=!history.length||loading
       variants();sizing();tools()
+      paint.warm(d,side)
     }
     $('#removePrint').onclick=()=>change(()=>{
       const z=current()
@@ -451,8 +553,8 @@
     }
     const touches=new Map()
     const gap=()=>{const [a,b]=[...touches.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])}
-    canvas.onpointerdown=e=>{
-      if(loading||!has(current()))return
+    track.onpointerdown=e=>{
+      if(loading||e.target!==canvas||!hits.length||!has(current()))return
       const p=pointer(d,side,canvas,e)
       touches.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId)
       if(touches.size===2&&current().src){
@@ -466,7 +568,7 @@
       const [x,y,w,h]=hit.b
       gesture={layer:hit.kind,dx:p[0]-x-w/2,dy:p[1]-y-h/2,w,h}
     }
-    canvas.onpointermove=e=>{
+    track.onpointermove=e=>{
       if(!touches.has(e.pointerId)||!gesture||loading)return
       const p=pointer(d,side,canvas,e);touches.set(e.pointerId,p)
       const z=current(),g=gesture,[,,w,h]=zone(d,side)
@@ -480,7 +582,7 @@
         draw()
       }
     }
-    canvas.onpointerup=canvas.onpointercancel=e=>{touches.delete(e.pointerId);if(gesture){gesture=null;sync()}}
+    track.onpointerup=track.onpointercancel=e=>{touches.delete(e.pointerId);if(gesture){gesture=null;sync()}}
     async function exportArt(action){
       if(loading)return
       const save=action==='save'
@@ -522,6 +624,7 @@
           else update.studioDraft={items:[create()],active:0}
         }
         window.checkout.checkSize(direct?items:Object.values(update.cart))
+        clearView()
         app.setState(update,()=>app.setPage(action==='cart'?'cart':'order'))
       }catch(e){
         error(e.name==='RangeError'?e.message:'Не удалось собрать макет. Проверь изображения и попробуй снова.')
@@ -529,7 +632,7 @@
     }
     if(editing){
       $('#cancelEdit').hidden=false
-      $('#cancelEdit').onclick=()=>app.setState({studioEdit:null},()=>app.setPage('cart'))
+      $('#cancelEdit').onclick=()=>{clearView();app.setState({studioEdit:null},()=>app.setPage('cart'))}
       $('#addCart').textContent=$('#quickCart').textContent='Сохранить'
       $('#buy').hidden=true
       $('.batchActions').hidden=true
@@ -545,7 +648,9 @@
     observer.observe($('.checkoutActions'))
     refresh()
     return ()=>{
-      dead=true;observer.disconnect();window.removeEventListener('keydown',onKey)
+      dead=true;observer.disconnect();faceObserver.disconnect();paint.dispose()
+      slide?.cancel()
+      window.removeEventListener('keydown',onKey)
       root.ondrop=root.ondragover=root.ondragleave=null
     }
   }

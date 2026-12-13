@@ -23,15 +23,22 @@
 .removeItem:hover,.removeSize:hover{background:#fee8e6;color:#ae3021}
 .printLayout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(355px,1fr) minmax(310px,.84fr);align-items:start;gap:16px}
 .canvasPanel,.controls,.receipt,.orderCard,.cartBottom,.orderList{border:1px solid #dfe5ee;border-radius:18px;background:white;min-width:0}
-.canvasPanel{background:#e9edf4;display:grid;grid-template-columns:100%;justify-items:center;position:sticky;top:82px;text-align:center;padding:15px 10px 12px}
-#faces{display:flex;gap:2px;max-width:100%;background:#fff;border-radius:13px;padding:4px;box-shadow:0 2px 6px #15254309}
+.canvasPanel{--panel-bg:#e9edf4;background:var(--panel-bg);display:grid;grid-template-columns:100%;justify-items:center;position:sticky;top:82px;text-align:center;padding:15px 10px 12px}
+#faces{display:flex;gap:2px;max-width:100%;background:#fff;border-radius:13px;padding:4px;box-shadow:0 2px 6px #15254309;position:relative;isolation:isolate}
+#faces:before{content:'';position:absolute;inset:4px auto 4px 0;transform:translateX(var(--face-x,0));width:var(--face-width,0);background:#151d2b;border-radius:10px;pointer-events:none;z-index:-1}
 #faces button{color:#455064;font-weight:750;padding:11px 13px;position:relative;font-size:13px;border-radius:10px;white-space:nowrap}
 #faces .marked:after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;background:#159461;border-radius:50%}
-#faces [aria-pressed=true]{color:white;background:#151d2b}
+#faces button span{color:white;mix-blend-mode:difference}
 #faces [aria-pressed=true]:after{background:var(--yellow)}
-.canvasPanel canvas{display:block;width:min(100%,clamp(340px,100dvh - 230px,660px));aspect-ratio:1;cursor:grab;margin-block:8px;border-radius:10px}
+@media(prefers-reduced-motion:no-preference){
+ #faces.moving:before{transition:transform .34s cubic-bezier(.32,.12,.23,1),width .34s cubic-bezier(.32,.12,.23,1)}
+}
+.previewWindow{overflow:hidden;width:calc(100% + 20px);isolation:isolate}
+.previewTrack{display:grid;grid-template-columns:100%;justify-items:center}
+.canvasPanel canvas{grid-area:1/1;position:relative;display:block;background:var(--panel-bg);width:min(100% - 20px,clamp(340px,100dvh - 230px,660px));aspect-ratio:1;cursor:grab;margin-block:8px;border-radius:10px}
+.canvasPanel canvas[aria-hidden]{pointer-events:none}
 .canvasPanel canvas:active{cursor:grabbing}
-#canvasNote{font-size:13px;line-height:1.45;color:#455368}
+#canvasNote{font-size:13px;line-height:1.45;color:#455368;min-height:19px}
 .controls{padding:22px;font-size:15px}
 .controls :is(input:not([type=checkbox],[type=range],[type=file],[type=number]),select,textarea){min-width:0;border:1px solid #d6dfea;background:#fafbfc;border-radius:9px;padding:10px;width:100%;font-size:15px}
 .controls select{font-weight:700;cursor:pointer}
@@ -159,7 +166,8 @@
  #printEditor{width:min(580px,100% - 20px);margin:14px auto}
  .printLayout{display:flex;flex-direction:column;align-items:stretch}
  .canvasPanel{position:static;padding:8px 4px;overflow:hidden}
- .canvasPanel canvas{width:min(96%,40dvh);margin-block:4px}
+ .previewWindow{width:calc(100% + 8px)}
+ .canvasPanel canvas{width:min(96% - 8px,40dvh);margin-block:4px}
  #faces button{font-size:clamp(10px,2.95vw,13px);padding:11px 8px}
  #canvasNote{font-size:11px;min-height:16px}
  .printTitle{margin:6px 2px 12px;gap:5px}

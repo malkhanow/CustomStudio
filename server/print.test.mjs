@@ -47,6 +47,9 @@ test('both colours resolve to real assets, opposite sleeves reflect the print ar
       if(!model.ids(d).includes('left'))continue;
       sleeves++;
       assert.equal(model.photo(d,'left'),model.photo(d,'right'));
+      const webp=readFileSync(new URL(model.photo(d,'left'),site));
+      assert.equal(webp.toString('ascii',12,16),'VP8X');
+      assert.ok(webp[20]&0x10,'sleeve must have a prepared alpha channel');
       const [x,y,w,h,,angle]=model.zone(d,'left');
       const [right,top,rw,rh,,rotation]=model.zone(d,'right');
       assert.equal(right,1000-x-w);
@@ -57,6 +60,48 @@ test('both colours resolve to real assets, opposite sleeves reflect the print ar
     }
   }
   assert.equal(sleeves,16);
+});
+
+test('warm only the selected product, reuse in-flight sleeves and retry failed requests',async()=>{
+  const requests=[],timers=new Set();
+  class Image {
+    naturalWidth=1000;
+    naturalHeight=1000;
+    async decode(){
+      requests.push(this.src.split('?')[0]);
+      if(this.src==='broken')throw Error('offline');
+    }
+  }
+  const scope={studioPrint:model};
+  runInNewContext(readFileSync(new URL('print-render.js',site),'utf8'),{
+    window:scope,Image,
+    setTimeout(fn){timers.add(fn);return fn;},
+    clearTimeout(fn){timers.delete(fn);}
+  });
+  const paint=scope.studioRender.renderer();
+  const d=model.create();
+  paint.warm(model.create('Поло'),'front');
+  const original=paint.image(source.src);
+  const front=paint.image(model.photo(d,'front'));
+  paint.warm(d,'front');
+  paint.warm(d,'back');
+  assert.equal(timers.size,1);
+  for(const fn of timers)fn();
+  assert.equal(requests.length,7);
+  const sleeve=paint.image(model.photo(d,'left'));
+  assert.equal(sleeve,paint.image(model.photo(d,'right')));
+  assert.equal(front,paint.image(model.photo(d,'front')));
+  assert.equal(original,paint.image(source.src));
+  for(const black of [true,false]){
+    for(const id of model.ids(d))assert.ok(requests.includes(model.photo({...d,black},id)));
+  }
+  await Promise.all([original,front,sleeve]);
+  await assert.rejects(paint.image('broken'));
+  await assert.rejects(paint.image('broken'));
+  assert.equal(requests.filter(src=>src==='broken').length,2);
+  paint.warm(model.create('Шоппер'),'back');
+  paint.dispose();
+  assert.equal(timers.size,0);
 });
 
 test('formats, multiple sizes and one design fee per position',()=>{

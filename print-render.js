@@ -33,42 +33,14 @@
     c.width=w;c.height=h
     return c
   }
-  async function bitmap(src){
+  async function bitmap(src,priority='auto'){
     const img=new Image()
+    img.decoding='async'
+    img.fetchPriority=priority
     img.src=window.studioThumbs?.[src]||src
     await img.decode()
     if(!img.naturalWidth||!img.naturalHeight) throw Error('image')
     return img
-  }
-  // Only mask the studio backdrop connected to the outside of a sleeve photo.
-  // Flooding from the edges preserves grey fabric folds and the inside of a cuff.
-  function sleeveLayer(img,black){
-    const w=img.naturalWidth,h=img.naturalHeight
-    const layer=canvas(w,h), c=layer.getContext('2d')
-    c.drawImage(img,0,0)
-    const pixels=c.getImageData(0,0,w,h), data=pixels.data
-    const stack=new Int32Array(w*h), seen=new Uint8Array(w*h)
-    let top=0
-    function visit(i){
-      if(seen[i])return
-      seen[i]=1
-      const p=4*i, l=data[p+1]
-      const a=black?(78-l)/30:(l-123)/38
-      if(a>=1)return
-      data[p+3]=255*Math.max(0,a)
-      if(a<=.35)stack[top++]=i
-    }
-    for(let y=0;y<h;y++){visit(y*w);visit(y*w+w-1)}
-    for(let x=0;x<w;x++){visit(x);visit(w*(h-1)+x)}
-    while(top){
-      const i=stack[--top]
-      if(i%w)visit(i-1)
-      if(i%w!==w-1)visit(i+1)
-      if(i>=w)visit(i-w)
-      if(i<w*(h-1))visit(i+w)
-    }
-    c.putImageData(pixels,0,0)
-    return layer
   }
   // Convert a pointer to the same local coordinates used for drawing the angled sleeve.
   function pointer(d,id,el,event){
@@ -78,18 +50,54 @@
     return [w/2+dx*Math.cos(angle)+dy*Math.sin(angle),h/2+dy*Math.cos(angle)-dx*Math.sin(angle)]
   }
   function renderer(){
-    const cache=new Map()
-    function image(src,sleeve=false,black=false){
-      if(!cache.has(src)){
-        if(cache.size>=12)cache.delete(cache.keys().next().value)
-        cache.set(src,bitmap(src).then(img=>sleeve?sleeveLayer(img,black):img).catch(err=>{cache.delete(src);throw err}))
+    // Uploaded originals and garment photos have independent budgets. Preloading a
+    // colour must not evict customer artwork or create duplicate in-flight requests.
+    const garments=new Map(),artwork=new Map()
+    function image(src,priority='auto'){
+      const garment=src.startsWith('uploads/')
+      const cache=garment?garments:artwork
+      if(cache.has(src)){
+        const loaded=cache.get(src)
+        cache.delete(src)
+        cache.set(src,loaded)
+        return loaded
       }
-      return cache.get(src)
+      if(cache.size>=(garment?12:6))cache.delete(cache.keys().next().value)
+      const url=src.endsWith('-sleeve.webp')?src+'?alpha=1':src
+      const pending=bitmap(url,priority).catch(err=>{
+        if(cache.get(src)===pending)cache.delete(src)
+        throw err
+      })
+      cache.set(src,pending)
+      return pending
+    }
+    let warmProduct=null, timer
+    function warm(d,side){
+      if(warmProduct===d.product)return
+      warmProduct=d.product
+      clearTimeout(timer)
+      // Debounce browsing the product selector. Both sleeves use the same file.
+      const current={product:d.product,black:d.black}
+      timer=setTimeout(()=>{
+        const opposite={...current,black:!current.black}
+        const urls=new Set([photo(opposite,side)])
+        for(const view of window.studioPrint.ids(current)){
+          urls.add(photo(current,view))
+          urls.add(photo(opposite,view))
+        }
+        urls.delete(photo(current,side))
+        for(const src of urls)image(src,'low').catch(()=>{})
+      },65)
+    }
+    function dispose(){
+      clearTimeout(timer)
+      garments.clear()
+      artwork.clear()
     }
     async function render(d,id,ctx,visible){
       const z=d.zones[id], [x,y,w,h,,angle]=zone(d,id)
       const [garment,art]=await Promise.all([
-        image(photo(d,id),arm(id),d.black),z.src?image(z.src):null,
+        image(photo(d,id),'high'),z.src?image(z.src):null,
         z.text.trim()?loadFont(z.font):null, loadFont('Manrope')
       ])
       if(visible&&!visible())return []
@@ -164,7 +172,7 @@
       }
       return output.toDataURL('image/png')
     }
-    return {image,render,sheet}
+    return {image,render,sheet,warm,dispose}
   }
   window.studioRender={fonts,localFonts,fontName,renderer,pointer}
 })()
