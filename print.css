@@ -25,13 +25,21 @@
 .canvasPanel,.controls,.receipt,.orderCard,.cartBottom,.orderList{border:1px solid #dfe5ee;border-radius:18px;background:white;min-width:0}
 .canvasPanel{--panel-bg:#e9edf4;background:var(--panel-bg);display:grid;grid-template-columns:100%;justify-items:center;position:sticky;top:82px;text-align:center;padding:15px 10px 12px}
 #faces{display:flex;gap:2px;max-width:100%;background:#fff;border-radius:13px;padding:4px;box-shadow:0 2px 6px #15254309;position:relative;isolation:isolate}
-#faces:before{content:'';position:absolute;inset:4px auto 4px 0;transform:translateX(var(--face-x,0));width:var(--face-width,0);background:#151d2b;border-radius:10px;pointer-events:none;z-index:-1}
+#faces:before{content:'';position:absolute;inset:4px auto 4px var(--face-x,0px);width:var(--face-width,0);background:#151d2b;border-radius:10px;pointer-events:none;z-index:-1}
 #faces button{color:#455064;font-weight:750;padding:11px 13px;position:relative;font-size:13px;border-radius:10px;white-space:nowrap}
 #faces .marked:after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;background:#159461;border-radius:50%}
-#faces button span{color:white;mix-blend-mode:difference}
+/* Keep normal text rendering. Only the part under the moving pill is white. */
+#faces button:before{
+ content:attr(aria-label);position:absolute;inset:0;display:grid;place-items:center;
+ padding:4px;color:#fff;background:#151d2b content-box;pointer-events:none;
+ --left:calc(var(--face-x,0px) - var(--button-x,0px));
+ clip-path:inset(0 calc(100% - var(--left) - var(--face-width,0px)) 0 var(--left) round 10px)
+}
 #faces [aria-pressed=true]:after{background:var(--yellow)}
 @media(prefers-reduced-motion:no-preference){
- #faces.moving:before{transition:transform .34s cubic-bezier(.32,.12,.23,1),width .34s cubic-bezier(.32,.12,.23,1)}
+ #faces.moving{--motion:.34s cubic-bezier(.32,.12,.23,1)}
+ #faces.moving:before{transition:left var(--motion),width var(--motion)}
+ #faces.moving button:before{transition:clip-path var(--motion)}
 }
 .previewWindow{overflow:hidden;width:calc(100% + 20px);isolation:isolate}
 .previewTrack{display:grid;grid-template-columns:100%;justify-items:center}

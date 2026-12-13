@@ -141,7 +141,7 @@
     for(const name of Object.keys(products))$('#garment').add(new Option(name,name))
     const faceOrder=Object.keys(sides)
     for(const [id,name] of Object.entries(sides)){
-      const b=button('',()=>{
+      const b=button(name,()=>{
         if(loading||gesture)return
         if(side===id){
           if(!shown){notice();draw()}
@@ -151,17 +151,20 @@
         faces.classList.add('moving')
         tools(false)
         try{sessionStorage.setItem(viewKey,side)}catch{}
-      })
-      b.append(node('span','',name))
+      },name)
       b.dataset.face=id
       faces.append(b)
     }
     function alignFace(){
       const active=faces.querySelector('[aria-pressed=true]')
       if(!active)return
-      const {offsetLeft,offsetWidth}=active
-      faces.style.setProperty('--face-x',offsetLeft+'px')
-      faces.style.setProperty('--face-width',offsetWidth+'px')
+      const {left}=faces.getBoundingClientRect()
+      const buttons=[...faces.children]
+      const bounds=buttons.map(b=>b.getBoundingClientRect())
+      const selected=bounds[buttons.indexOf(active)]
+      buttons.forEach((b,i)=>b.style.setProperty('--button-x',(bounds[i].left-left)+'px'))
+      faces.style.setProperty('--face-x',(selected.left-left)+'px')
+      faces.style.setProperty('--face-width',selected.width+'px')
     }
     const faceObserver=new ResizeObserver(()=>{
       faces.classList.remove('moving')
