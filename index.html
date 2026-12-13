@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Печать на футболках, худи и шопперах в Санкт-Петербурге. Выберите изделие, добавьте принт в конструкторе и узнайте стоимость.">
-<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/fonts.css?v=studio2">
 <link rel="stylesheet" href="/studio.css">
-<link rel="stylesheet" href="/print.css">
+<link rel="stylesheet" href="/print.css?v=studio2">
 <link rel="icon" href="/static/d8290e55.png">
-<script src="/checkout.js?v=dec13" defer></script>
+<script src="/checkout.js?v=studio2" defer></script>
 <script src="/static/react.js" defer></script>
 <script src="/static/react-dom.js" defer></script>
-<script src="/print.js" defer></script>
+<script src="/print-model.js?v=studio2" defer></script>
+<script src="/print-render.js?v=studio2" defer></script>
+<script src="/print.js?v=studio2" defer></script>
 <script src="/start.js" defer></script>
 <script src="/metrics.js" defer></script>
 </head>
@@ -514,46 +516,57 @@
   </sc-if>
   <!-- ============ CART ============ -->
   <sc-if value="{{ isCart }}">
-    <section class="ym-hide-content" data-screen-label="Корзина" style="max-width:800px; margin:0 auto; padding:{{ pagePad }}; animation:cs-fade .4s ease;">
-      <h1 style="font-family:'Unbounded'; font-size:clamp(26px, 6vw, 36px); font-weight:800; margin:0 0 8px;">Корзина</h1>
-      <p style="color:#6B7280; font-size:16px; margin:0 0 32px;">Товары из каталога и макеты из конструктора.</p>
+    <section class="ym-hide-content cartPage" data-screen-label="Корзина">
+      <div class="cartHeading"><h1>Корзина</h1><button class="textLink" sc-camel-on-click="{{ go.constructor }}">＋ Добавить изделие</button></div>
       <sc-if value="{{ cartIsEmpty }}">
         <div style="background:#fff; border:{{ cardBorder }}; box-shadow:{{ cardShadow }}; border-radius:{{ cardRadius }}px; padding:48px; text-align:center;">
           <div style="font-size:36px; margin-bottom:12px;">🛒</div>
           <div style="font-weight:800; font-size:18px; margin-bottom:10px;">Корзина пуста</div>
-          <div style="color:#6B7280; font-size:14px; margin-bottom:20px;">Добавьте товары из каталога, чтобы оформить заказ.</div>
+          <div style="color:#6B7280; font-size:14px; margin-bottom:20px;">Создай свой макет или выбери товар из каталога.</div>
           <div sc-camel-on-click="{{ go.catalog }}" style="display:inline-block; background:{{ accentColor }}; color:#fff; padding:13px 24px; border-radius:{{ buttonRadius }}px; font-weight:700; cursor:pointer;">Перейти в каталог</div>
         </div>
       </sc-if>
       <sc-if value="{{ cartHasItems }}">
-        <div style="background:#fff; border:{{ cardBorder }}; box-shadow:{{ cardShadow }}; border-radius:{{ cardRadius }}px; overflow:hidden; margin-bottom:24px;">
-          <sc-for list="{{ cartItems }}" as="item" hint-placeholder-count="3">
-            <div style="display:flex; align-items:center; flex-wrap:{{ cartRowWrap }}; gap:12px 16px; padding:18px 22px; border-bottom:1px solid #EEF1F6;">
-              <div sc-camel-on-click="{{ item.onPhoto }}" style="width:64px; height:64px; border-radius:{{ smallRadius }}px; overflow:hidden; flex-shrink:0; background:#F3F5F9; cursor:{{ item.photoCursor }};">
-                <img sc-camel-src="{{ item.photo }}" loading="lazy" decoding="async" style="width:100%; height:100%; object-fit:cover; display:block;">
-              </div>
-              <div style="flex:1 1 160px; min-width:0;">
-                <div style="display:inline-block; background:{{ accentLight }}; color:{{ accentColor }}; font-weight:800; font-size:10px; text-transform:uppercase; letter-spacing:0.4px; padding:3px 8px; border-radius:100px; margin-bottom:6px;">{{ item.sourceLabel }}</div>
-                <div style="font-weight:700; font-size:15px; margin-bottom:4px;">{{ item.name }}</div>
-                <div style="color:#6B7280; font-size:13px; line-height:1.5; margin-bottom:6px;">{{ item.desc }}</div>
-                <div style="color:{{ accentColor }}; font-weight:800; font-size:14px;">{{ item.price }}</div>
-              </div>
-              <div style="display:flex; align-items:center; gap:10px; margin-left:auto;">
-                <div sc-camel-on-click="{{ item.dec }}" style="width:{{ qtyBtnSize }}px; height:{{ qtyBtnSize }}px; border-radius:50%; background:#F3F5F9; display:flex; align-items:center; justify-content:center; cursor:pointer; font-weight:700; font-size:16px;">−</div>
-                <div style="min-width:20px; text-align:center; font-weight:700; font-size:15px;">{{ item.qty }}</div>
-                <div sc-camel-on-click="{{ item.inc }}" style="width:{{ qtyBtnSize }}px; height:{{ qtyBtnSize }}px; border-radius:50%; background:#F3F5F9; display:flex; align-items:center; justify-content:center; cursor:pointer; font-weight:700; font-size:16px;">+</div>
-              </div>
-              <div sc-camel-on-click="{{ item.remove }}" title="Удалить" style="width:{{ qtyBtnSize }}px; height:{{ qtyBtnSize }}px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; color:#9AA3B2; font-size:16px;" style-hover="background:#F3F5F9; color:#C22A2A">✕</div>
+        <sc-for list="{{ cartItems }}" as="item" hint-placeholder-count="3">
+          <article class="orderCard">
+            <button class="itemPhoto" sc-camel-on-click="{{ item.onPhoto }}" aria-label="Увеличить изображение"><img sc-camel-src="{{ item.photo }}" alt="{{ item.name }}" loading="lazy"></button>
+            <div class="itemInfo">
+              <small>{{ item.sourceLabel }}</small>
+              <h2>{{ item.name }}</h2>
+              <div>{{ item.desc }}</div>
+              <sc-if value="{{ item.canEdit }}">
+                <div class="itemLinks">
+                  <button class="textLink" sc-camel-on-click="{{ item.edit }}">Изменить макет</button>
+                  <button class="textLink" sc-camel-on-click="{{ item.download }}">Скачать PNG</button>
+                </div>
+              </sc-if>
             </div>
-          </sc-for>
-        </div>
-        <div style="display:flex; align-items:center; justify-content:space-between; background:#fff; border:{{ cardBorder }}; box-shadow:{{ cardShadow }}; border-radius:{{ cardRadius }}px; padding:20px 22px; margin-bottom:24px;">
-          <div style="font-weight:700; font-size:15px;">Итого{{ cartUnpricedNote }}</div>
-          <div style="font-weight:800; font-size:22px; color:{{ accentColor }};">{{ cartTotal }} ₽</div>
-        </div>
-        <div style="display:flex; gap:14px; flex-wrap:wrap;">
-          <div sc-camel-on-click="{{ go.orderCart }}" style="flex:1; background:{{ accentColor }}; color:#fff; text-align:center; padding:16px; border-radius:{{ buttonRadius }}px; font-weight:700; font-size:16px; cursor:pointer;" style-hover="background:{{ accentHover }}">Оформить заказ</div>
-          <div sc-camel-on-click="{{ go.catalog }}" style="background:#fff; border:1.5px solid #DCE2EE; color:#14181F; padding:16px 24px; border-radius:{{ buttonRadius }}px; font-weight:700; font-size:16px; cursor:pointer;" style-hover="background:#F3F5F9">Продолжить покупки</div>
+            <button class="deleteItem" sc-camel-on-click="{{ item.remove }}" aria-label="Удалить позицию" title="Удалить позицию">×</button>
+            <div class="itemQty">
+              <sc-for list="{{ item.counts }}" as="count">
+                <div class="sizeCount"><b>{{ count.label }}</b>
+                  <div class="stepper">
+                    <button sc-camel-on-click="{{ count.dec }}" aria-label="Уменьшить количество">−</button>
+                    <span>{{ count.qty }}</span>
+                    <button sc-camel-on-click="{{ count.inc }}" aria-label="Увеличить количество">+</button>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+            <div class="itemBill">
+              <sc-for list="{{ item.details }}" as="line">
+                <div class="charge"><span>{{ line.label }}</span><b>{{ line.sum }}</b></div>
+              </sc-for>
+              <div class="charge subtotal"><span>За {{ item.qty }} шт.</span><b>{{ item.lineTotal }}</b></div>
+            </div>
+          </article>
+        </sc-for>
+        <div class="cartBottom">
+          <div class="grandTotal"><div>Итого за {{ cartCount }} шт.{{ cartUnpricedNote }}</div><strong>{{ cartTotal }}</strong></div>
+          <div class="cartButtons">
+            <button class="textLink" sc-camel-on-click="{{ go.catalog }}">В каталог</button>
+            <button class="solid" sc-camel-on-click="{{ go.orderCart }}">Оформить заказ →</button>
+          </div>
         </div>
       </sc-if>
     </section>
@@ -1065,24 +1078,21 @@
  <h1>{{ orderTitle }}</h1><p>{{ orderSubtitle }}</p>
  <sc-if value="{{ hasSnapshot }}"><div class="orderPreview"><img sc-camel-src="{{ snapshotSrc }}" alt="Макет"><div><strong>{{ snapshotName }}</strong><p>{{ snapshotDetail }}</p><button class="textLink" sc-camel-on-click="{{ go.constructor }}">Изменить макет</button></div></div></sc-if>
       <sc-if value="{{ showOrderItems }}">
-        <div style="background:#fff; border:{{ cardBorder }}; box-shadow:{{ cardShadow }}; border-radius:{{ cardRadius }}px; overflow:hidden; margin-bottom:24px;">
-          <div style="padding:16px 20px; border-bottom:1px solid #EEF1F6; font-weight:800; font-size:14px; color:#6B7280; text-transform:uppercase; letter-spacing:0.4px;">Ваш заказ</div>
+        <div class="orderList">
           <sc-for list="{{ cartItems }}" as="item" hint-placeholder-count="3">
-            <div style="display:flex; align-items:center; gap:14px; padding:14px 20px; border-bottom:1px solid #EEF1F6;">
-              <div style="width:48px; height:48px; border-radius:{{ smallRadius }}px; overflow:hidden; flex-shrink:0; background:#F3F5F9;">
-                <img sc-camel-src="{{ item.photo }}" loading="lazy" decoding="async" style="width:100%; height:100%; object-fit:cover; display:block;">
+            <article class="orderSummary">
+              <button class="itemPhoto" sc-camel-on-click="{{ item.onPhoto }}" aria-label="Увеличить изображение"><img sc-camel-src="{{ item.photo }}" alt="{{ item.name }}"></button>
+              <div class="itemInfo"><strong>{{ item.name }}</strong><div>{{ item.desc }}</div><div>{{ item.sizes }}</div></div>
+              <div class="itemBill">
+                <sc-for list="{{ item.details }}" as="line">
+                  <div class="charge"><span>{{ line.label }}</span><b>{{ line.sum }}</b></div>
+                </sc-for>
+                <div class="charge subtotal"><span>За {{ item.qty }} шт.</span><b>{{ item.lineTotal }}</b></div>
               </div>
-              <div style="flex:1;">
-                <div style="font-weight:700; font-size:14px;">{{ item.name }}</div>
-                <div style="color:#9AA3B2; font-size:12px;">{{ item.desc }}<br>{{ item.qty }} × {{ item.price }}</div>
-              </div>
-              <div style="font-weight:800; font-size:14px; color:{{ accentColor }};">{{ item.lineTotal }}</div>
-            </div>
+            </article>
           </sc-for>
-          <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px;">
-            <div style="font-weight:700; font-size:14px;">Итого{{ cartUnpricedNote }}</div>
-            <div style="font-weight:800; font-size:18px; color:{{ accentColor }};">{{ cartTotal }} ₽</div>
-          </div>
+          <div class="grandTotal"><span>Итого{{ cartUnpricedNote }}</span><strong>{{ cartTotal }}</strong></div>
+          <button class="textLink" sc-camel-on-click="{{ changeOrder }}">Изменить заказ</button>
         </div>
       </sc-if>
 <sc-if value="{{ orderShowCommentAndFile }}"><div class="orderHint"><img src="uploads/site-portfolio-0.webp" alt="Пример печати" loading="lazy"><div><strong>Хочешь примерить принт?</strong><button class="textLink" sc-camel-on-click="{{ go.constructor }}">Открыть конструктор ↗</button></div></div></sc-if>
@@ -1355,7 +1365,7 @@ class Component extends DCLogic {
       return { cart };
     });
   };
-  changeCartQty = (id, delta) => {
+  changeCartQty = (id, delta, size) => {
     this.setState((s) => {
       const cart = { ...s.cart };
       const item = cart[id];
@@ -1364,9 +1374,18 @@ class Component extends DCLogic {
       if (qty <= 0) {
         delete cart[id];
       } else {
-        cart[id] = { ...item, qty };
+        if (item.design) {
+          const design = {...item.design,quantities:{...item.design.quantities}};
+          const next = design.quantities[size]+delta;
+          if (next>9999) return {};
+          if (next>0) design.quantities[size]=next;
+          else delete design.quantities[size];
+          cart[id] = window.studioPrint.position(design,item.photo);
+        } else {
+          cart[id] = { ...item, qty };
+        }
       }
-      return { cart };
+      return { cart, studioEdit:s.studioEdit?.id===id?null:s.studioEdit };
     });
   };
   parsePrice = (str) => {
@@ -1378,7 +1397,7 @@ class Component extends DCLogic {
     this.setState((s) => {
       const cart = { ...s.cart };
       delete cart[id];
-      return { cart };
+      return { cart, studioEdit:s.studioEdit?.id===id?null:s.studioEdit };
     });
   };
   wordmarks = [
@@ -1488,7 +1507,8 @@ class Component extends DCLogic {
       this.setState(current => ({
         submitting:false, formSubmitted:true, orderSeed:window.checkout.seed(),
         form:{...current.form,name:'',contact:'',comment:''}, attachment:null,
-        ...(sent.orderSource === 'cart' && current.cart === sent.cart ? {cart:{}} : {})
+        ...(sent.orderSource === 'cart' && current.cart === sent.cart ? {cart:{},studioEdit:null} : {}),
+        ...(sent.orderSource === 'constructor' && current.orderSnapshot===sent.orderSnapshot ? {orderSnapshot:null,orderMockupDataUrl:null} : {})
       }));
       window.customStudioMetrikaGoal?.('order_submit');
     } catch (error) {
@@ -1693,6 +1713,11 @@ class Component extends DCLogic {
       };
     });
     const cartNotEmpty = Object.keys(this.state.cart).length > 0;
+    const directItems = this.state.page==='order' && this.state.orderSource==='constructor' && this.state.orderSnapshot?.items;
+    const rows = Object.entries(directItems || this.state.cart);
+    const lineSum = it => window.checkout.lineTotal(it,this.parsePrice);
+    const rub = window.studioPrint.rub;
+    const estimate = rows.some(([,it])=>it.serviceFee);
     const setField = {};
     ['name', 'contact', 'product', 'method', 'qty', 'size', 'comment'].forEach((f) => {
       setField[f] = (e) => this.setState((s) => ({ form: { ...s.form, [f]: e.target.value } }));
@@ -1723,7 +1748,7 @@ class Component extends DCLogic {
       isCart: this.state.page === 'cart',
       isOrder: this.state.page === 'order',
       mountStudio:this.mountStudio,
-      hasSnapshot:this.state.orderSource==='constructor' && !this.state.formSubmitted && !!this.state.orderSnapshot,
+      hasSnapshot:this.state.orderSource==='constructor' && !directItems && !this.state.formSubmitted && !!this.state.orderSnapshot,
       snapshotSrc:this.state.orderMockupDataUrl,
       snapshotName:this.state.orderSnapshot?.product,
       snapshotDetail:[this.state.orderSnapshot?.colorName,this.state.orderSnapshot?.size,this.state.orderSnapshot?.printSide,this.state.orderSnapshot?.totalPrice].filter(Boolean).join(' · '),
@@ -1767,47 +1792,49 @@ class Component extends DCLogic {
       contactMenuTransform: this.state.contactMenuOpen ? 'translateY(0)' : 'translateY(-6px)',
       contactMenuPointerEvents: this.state.contactMenuOpen ? 'auto' : 'none',
       toggleCart: () => this.setState((s) => ({ cartOpen: !s.cartOpen })),
-      showOrderItems: this.state.orderSource === 'cart' && cartNotEmpty && !this.state.formSubmitted,
+      showOrderItems: !!(directItems || (this.state.orderSource==='cart' && cartNotEmpty)) && !this.state.formSubmitted,
+      changeOrder:directItems?go.constructor:go.cart,
       showEmptyOrder: this.state.orderSource === 'home' && !cartNotEmpty && !this.state.formSubmitted,
       cartHasItems: Object.keys(this.state.cart).length > 0,
       cartIsEmpty: Object.keys(this.state.cart).length === 0,
       cartCount: Object.values(this.state.cart).reduce((sum, it) => sum + it.qty, 0),
-      cartItems: Object.entries(this.state.cart).map(([id, it]) => {
-        const isMockup = it.type === 'mockup';
-        const catDetail = [it.size ? 'Размер: ' + it.size : '', it.color ? 'Цвет: ' + it.color : ''].filter(Boolean).join(' · ');
+      cartItems: rows.map(([id,it],index) => {
+        const isMockup=it.type==='mockup';
+        const quantities=it.design ? window.studioPrint.sizes(it.design).filter(s=>it.design.quantities[s]) : [it.size];
+        const unit=this.parsePrice(it.price);
+        const details=it.charges ? it.charges.map(c=>({
+          label:(c.id?'Печать · '+c.label:c.once?c.label:'Изделие')+(it.qty>1&&!c.once?' · '+rub(c.amount)+' × '+it.qty:''),
+          sum:(c.once?'от ':'')+rub(c.amount*(c.once?1:it.qty))
+        })) : [{label:it.qty+' × '+it.price,sum:unit==null?it.price:rub(it.qty*unit)}];
         return {
-          name: it.name,
-          price: it.price,
-          lineTotal: this.parsePrice(it.price) == null ? it.price : (this.parsePrice(it.price) * it.qty).toLocaleString('ru-RU') + ' ₽',
-          desc: isMockup
-            ? ('Размер: ' + (it.size || '—') + ' · Цвет: ' + (it.garmentColorName || '—') + ' · Печать: ' + (it.printSide || '—'))
-            : (catDetail || it.desc),
-          qty: it.qty,
-          photo: it.photo,
-          isMockup,
-          sourceLabel: isMockup ? 'Конструктор' : 'Каталог',
-          photoCursor: it.photo ? 'zoom-in' : 'default',
-          onPhoto: () => {
-            const imgs = (isMockup ? (it.images || [it.photo]) : [it.photo]).filter(Boolean);
-            if (imgs.length) this.openMedia(imgs, 0);
+          name:it.product||it.name,
+          lineTotal:unit==null?it.price:(it.serviceFee?'от ':'')+rub(lineSum(it)),
+          desc:[it.garmentColorName||it.color,it.method,!it.design&&it.printSide,it.comment].filter(Boolean).join(' · '),
+          qty:it.qty, photo:it.photo, details,
+          sizes:it.size || '',
+          counts:quantities.map(size=>({
+            label:size?'Размер '+size:'Количество',
+            qty:it.design?it.design.quantities[size]:it.qty,
+            inc:()=>this.changeCartQty(id,1,size),
+            dec:()=>this.changeCartQty(id,-1,size)
+          })),
+          canEdit:!!it.design,
+          sourceLabel:(index+1)+' · '+(isMockup?'Конструктор':'Каталог'),
+          onPhoto:()=>{
+            const imgs=(isMockup?(it.images||[it.photo]):[it.photo]).filter(Boolean);
+            if(imgs.length)this.openMedia(imgs,0);
           },
-          slotId: 'cart-' + id,
-          inc: () => this.changeCartQty(id, 1),
-          dec: () => this.changeCartQty(id, -1),
-          remove: () => this.removeFromCart(id),
+          edit:()=>this.setState({studioEdit:{id,draft:{active:0,items:[it.design]}}},()=>this.setPage('constructor')),
+          download:()=>{
+            const a=document.createElement('a');
+            a.download='Custom Studio — '+it.product+' — '+it.garmentColorName+' — '+(index+1)+'.png';
+            a.href=it.photo;a.click();
+          },
+          remove:()=>this.removeFromCart(id),
         };
       }),
-      cartTotal: (() => {
-        let sum = 0;
-        let hasUnpriced = false;
-        Object.values(this.state.cart).forEach((it) => {
-          const p = this.parsePrice(it.price);
-          if (p == null) { hasUnpriced = true; } else { sum += p * it.qty; }
-        });
-        return sum.toLocaleString('ru-RU');
-      })(),
-      cartHasUnpriced: Object.values(this.state.cart).some((it) => this.parsePrice(it.price) == null),
-      cartUnpricedNote: Object.values(this.state.cart).some((it) => this.parsePrice(it.price) == null) ? ' (без учёта позиций «по запросу»)' : '',
+      cartTotal:(estimate?'от ':'')+rub(rows.reduce((sum,[,it])=>sum+(lineSum(it)||0),0)),
+      cartUnpricedNote:rows.some(([,it])=>lineSum(it)==null)?' (без позиций по запросу)':'',
       cartMenuOpacity: this.state.cartOpen ? 1 : 0,
       cartMenuTransform: this.state.cartOpen ? 'translateY(0)' : 'translateY(-6px)',
       cartMenuPointerEvents: this.state.cartOpen ? 'auto' : 'none',
@@ -2245,11 +2272,11 @@ class Component extends DCLogic {
       sizeIsSelectable: this.state.form.product !== 'Шоппер' && this.state.form.product !== 'Кепка',
       sizeOptions: ['S', 'M', 'L', 'XL', 'XXL', '3XL'],
       orderShowCommentAndFile: this.state.orderSource === 'home',
-      orderTitle: this.state.orderSource === 'constructor' ? 'Заказ с макетом' : this.state.orderSource==='cart'?'Оформить заказ':'Быстрый заказ',
+      orderTitle: this.state.orderSource === 'constructor' ? (directItems?.length>1?'Заказ с макетами':'Заказ с макетом') : this.state.orderSource==='cart'?'Оформить заказ':'Быстрый заказ',
       orderSubtitle: this.state.orderSource === 'constructor'
-        ? 'Оставьте контакты — мы получим ваш макет из конструктора и свяжемся для уточнения деталей и оплаты.'
+        ? 'Проверь состав заказа и оставь контакты. Согласуем макеты и стоимость до оплаты.'
         : this.state.orderSource==='home'?'Расскажи, что напечатать, на каком изделии и сколько штук. Уточним детали и стоимость до оплаты.':'Оставь контакты, чтобы мы подтвердили заказ и согласовали оплату.',
-      orderSubmitLabel: this.state.submitting ? 'Отправляем…' : (this.state.orderSource === 'constructor' ? 'Отправить макет' : 'Отправить заявку'),
+      orderSubmitLabel: this.state.submitting ? 'Отправляем…' : (this.state.orderSource === 'constructor' ? (directItems?.length>1?'Отправить макеты':'Отправить макет') : 'Отправить заявку'),
       isMobile,
       isTablet,
       grid2or1,

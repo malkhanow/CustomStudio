@@ -1,7 +1,7 @@
 /* Checkout drafts are scoped to a tab. Large artwork stays in IndexedDB. */
 window.checkout = (() => {
   const keys = ['cart','form','orderSource','attachment','orderMockupDataUrl','orderSnapshot','design','designBack',
-    'backEnabled','studioDraft','textFront','textBack','garmentColor','designerServices','cComment','cProduct',
+    'backEnabled','studioDraft','studioEdit','textFront','textBack','garmentColor','designerServices','cComment','cProduct',
     'cSize','cMethod','orderSeed','formSubmitted'];
   let db, tab, previous;
   let storageWarning = false;
@@ -54,22 +54,34 @@ window.checkout = (() => {
       reader.readAsDataURL(file);
     });
   }
-  async function submit(state,snapshot,parsePrice) {
-    const {form,orderSource} = state;
-    if (!form.name.trim() || !form.contact.trim()) throw Error('Введите имя и телефон или Telegram.');
-    if(orderSource==='constructor'&&!snapshot)throw Error('Вернитесь в конструктор и сохраните макет.');
-    let positions;
-    if (orderSource === 'cart') positions = Object.values(state.cart);
-    else if (orderSource === 'constructor') positions = snapshot?.files ? [snapshot] : [{name:snapshot.product,price:snapshot.totalPrice,
-      size:snapshot.size,color:snapshot.colorName,method:snapshot.method,printSide:snapshot.printSide,
-      qty:1,comment:state.cComment,images:[state.orderMockupDataUrl,state.design.src,state.backEnabled && state.designBack.src]}];
-    else positions = [{...form,name:form.product || 'Заявка с сайта'}];
-    if (!positions.length) throw Error('Добавьте изделие в корзину.');
-    let total = 0, unpriced = false;
-    const items = positions.map(p => {
-      const unit = parsePrice(p.price);
-      if (unit == null) unpriced = true;
-      else total += unit * (p.qty || 1);
+  const limitError = 'Размер заказа с файлами превышает 32 МиБ. Уменьшите изображения или свяжитесь со студией.';
+  function lineTotal(p,parsePrice) {
+    const unit = parsePrice(p.price);
+    return unit == null ? null : unit * (p.qty || 1) + (p.serviceFee || 0);
+  }
+  function orderItems(positions) {
+    // The FARA receiver treats image-1.png as a preview. The other files are print originals.
+    const originals = new Map();
+    return positions.map((p,index) => {
+      if (p.design) {
+        const files = [{name:'image-1.png',src:p.photo}];
+        const refs = [];
+        for (const id of window.studioPrint.printed(p.design)) {
+          const z = p.design.zones[id];
+          if (!z.src) continue;
+          if (!originals.has(z.src)) {
+            const name = 'source-'+id+'-'+z.name;
+            files.push({name,src:z.src});
+            originals.set(z.src,(index+1)+'-'+name);
+          }
+          refs.push(window.studioPrint.sides[id]+' — '+originals.get(z.src));
+        }
+        const costs = p.charges.map(c=>c.label+' '+(c.once?'от ':'')+window.studioPrint.rub(c.amount)+(c.once?' за макет':' за шт.'));
+        const description = [p.name,p.garmentColorName,p.size,p.qty+' шт.',p.method,p.printSide,
+          ...costs,'По позиции '+(p.serviceFee?'от ':'')+window.studioPrint.rub(window.studioPrint.receipt(p.design).total),
+          p.comment,...refs].filter(Boolean).join(' · ');
+        return {description,files};
+      }
       const description = [p.name || p.product,p.size,p.color || p.garmentColorName,p.method,p.printSide,
         p.qty && ('Количество: ' + p.qty),p.price && ('Цена за штуку: ' + p.price),p.comment].filter(Boolean).join(' · ');
       const files = p.files || (p.images || [p.photo]).filter(Boolean).map((src,i) => {
@@ -78,7 +90,34 @@ window.checkout = (() => {
       });
       return {description,files};
     });
-    const limitError = 'Размер заказа с файлами превышает 32 МиБ. Уменьшите изображения или свяжитесь со студией.';
+  }
+  function checkSize(positions) {
+    const items = orderItems(positions);
+    if (items.length > 500 || items.reduce((n,it)=>n+it.files.length,0)>500)
+      throw new RangeError('Слишком много позиций или файлов. Разделите заказ на части.');
+    const bytes = items.reduce((n,it)=>n+it.files.reduce((sum,f)=>sum+f.src.length,0),0);
+    if (bytes > 32*1024*1024 || new TextEncoder().encode(JSON.stringify(items)).length > 32*1024*1024-2048)
+      throw new RangeError(limitError);
+  }
+  async function submit(state,snapshot,parsePrice) {
+    const {form,orderSource} = state;
+    if (!form.name.trim() || !form.contact.trim()) throw Error('Введите имя и телефон или Telegram.');
+    if(orderSource==='constructor'&&!snapshot)throw Error('Вернитесь в конструктор и сохраните макет.');
+    let positions;
+    if (orderSource === 'cart') positions = Object.values(state.cart);
+    else if (orderSource === 'constructor' && snapshot.items) positions = snapshot.items;
+    else if (orderSource === 'constructor') positions = snapshot?.files ? [snapshot] : [{name:snapshot.product,price:snapshot.totalPrice,
+      size:snapshot.size,color:snapshot.colorName,method:snapshot.method,printSide:snapshot.printSide,
+      qty:1,comment:state.cComment,images:[state.orderMockupDataUrl,state.design.src,state.backEnabled && state.designBack.src]}];
+    else positions = [{...form,name:form.product || 'Заявка с сайта'}];
+    if (!positions.length) throw Error('Добавьте изделие в корзину.');
+    let total = 0, unpriced = false;
+    const items = orderItems(positions);
+    for (const p of positions) {
+      const sum = lineTotal(p,parsePrice);
+      if (sum == null) unpriced = true;
+      else total += sum;
+    }
     if (orderSource === 'home' && state.attachment) {
       if (state.attachment.size > 24 * 1024 * 1024) throw Error(limitError);
       items[0].files.push({name:state.attachment.name,src:await fileData(state.attachment)});
@@ -116,5 +155,5 @@ window.checkout = (() => {
       request.send(body);
     });
   }
-  return {ready,save,submit,seed,get storageWarning() { return storageWarning; }};
+  return {ready,save,submit,seed,lineTotal,checkSize,get storageWarning() { return storageWarning; }};
 })();
