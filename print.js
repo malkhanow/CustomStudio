@@ -129,8 +129,8 @@
       </div>
       <div id="editorAlert" role="alert" hidden></div>
       <div class="mobileTotal"><button id="seeReceipt">Состав заказа ↗<strong></strong></button><button id="quickCart" class="solid">В корзину</button></div>`
-    const $=sel=>root.querySelector(sel),faces=$('#faces'),track=$('.previewTrack')
-    let canvas=$('canvas')
+    const $=sel=>root.querySelector(sel),faces=$('#faces'),track=$('.previewTrack'),viewport=$('.previewWindow')
+    let canvas=$('canvas'),swipe=null
     for(const [key,[label,amount]] of Object.entries(services)){
       const row=node('label'), box=node('input')
       box.type='checkbox';box.value=key
@@ -139,34 +139,49 @@
       $('#options').append(row)
     }
     for(const name of Object.keys(products))$('#garment').add(new Option(name,name))
-    const faceOrder=Object.keys(sides)
+    const faceOrder=Object.keys(sides),faceBounds={}
+    function movePill(duration=340){
+      faces.style.setProperty('--duration',duration+'ms')
+      faces.classList.add('moving')
+    }
+    function chooseFace(id,preview){
+      side=id
+      movePill(preview?slideDuration(1-Math.abs(preview.shift)):340)
+      tools(false,preview)
+      try{sessionStorage.setItem(viewKey,side)}catch{}
+    }
     for(const [id,name] of Object.entries(sides)){
       const b=button(name,()=>{
-        if(loading||gesture)return
+        if(loading||gesture||swipe)return
         if(side===id){
           if(!shown){notice();draw()}
           return
         }
-        side=id
-        faces.classList.add('moving')
-        tools(false)
-        try{sessionStorage.setItem(viewKey,side)}catch{}
+        chooseFace(id)
       },name)
       b.dataset.face=id
       faces.append(b)
     }
+    // Measure on layout changes only. During a drag, both edges follow the finger.
+    function positionPill(id=side,fraction=0){
+      const a=faceBounds[side],b=faceBounds[id]
+      if(!a||!b)return
+      faces.style.setProperty('--face-x',(a.x+(b.x-a.x)*fraction)+'px')
+      faces.style.setProperty('--face-width',(a.width+(b.width-a.width)*fraction)+'px')
+    }
     function alignFace(){
-      const active=faces.querySelector('[aria-pressed=true]')
-      if(!active)return
       const {left}=faces.getBoundingClientRect()
       const buttons=[...faces.children]
       const bounds=buttons.map(b=>b.getBoundingClientRect())
-      const selected=bounds[buttons.indexOf(active)]
-      buttons.forEach((b,i)=>b.style.setProperty('--button-x',(bounds[i].left-left)+'px'))
-      faces.style.setProperty('--face-x',(selected.left-left)+'px')
-      faces.style.setProperty('--face-width',selected.width+'px')
+      buttons.forEach((b,i)=>{
+        const x=bounds[i].left-left
+        faceBounds[b.dataset.face]={x,width:bounds[i].width}
+        b.style.setProperty('--button-x',x+'px')
+      })
+      positionPill()
     }
     const faceObserver=new ResizeObserver(()=>{
+      if(swipe)cancelSwipe()
       faces.classList.remove('moving')
       alignFace()
     })
@@ -279,7 +294,7 @@
       }
     }
     for(const key of ['white','black'])$('#'+key).onclick=()=>{
-      if(loading||gesture||d.black===(key==='black'))return
+      if(loading||gesture||swipe||d.black===(key==='black'))return
       remember()
       d.black=key==='black'
       resetInk()
@@ -404,12 +419,14 @@
     }
     const reduced=matchMedia('(prefers-reduced-motion: reduce)')
     let shown=null,slide=null,from=0
+    const slideDuration=distance=>340*Math.min(1,Math.sqrt(Math.abs(distance)))
     // Keep the new view at slot zero. Rebase an interrupted slide at its
     // current screen position, so a second tap can also reverse the motion.
-    function moveTrack(direction){
+    function moveTrack(direction,shift){
       const progress=slide?.effect.getComputedTiming().progress??1
-      from=direction+from*(1-progress)
+      from=direction+(shift??from*(1-progress))
       slide?.cancel()
+      track.style.transform=''
       for(const layer of [...track.children]){
         if(layer===canvas)continue
         const slot=Number(layer.dataset.slot||0)-direction
@@ -423,14 +440,14 @@
       slide=track.animate([
         {transform:'translate3d('+from*100+'%,0,0)'},
         {transform:'translate3d(0,0,0)'}
-      ],{duration:340*Math.min(1,Math.sqrt(Math.abs(from))),easing:'cubic-bezier(.32,.12,.23,1)'})
+      ],{duration:slideDuration(from),easing:'cubic-bezier(.32,.12,.23,1)'})
       slide.onfinish=event=>{
         if(slide!==event.target)return
         slide=null
         for(const layer of [...track.children])if(layer.dataset.slot)layer.remove()
       }
     }
-    function present(next){
+    function present(next,shift){
       const old=canvas
       canvas=next
       old.tabIndex=-1
@@ -441,13 +458,25 @@
         slide=null
         track.replaceChildren(next)
       }else if(shown.side!==side){
-        moveTrack(Math.sign(faceOrder.indexOf(side)-faceOrder.indexOf(shown.side)))
+        moveTrack(Math.sign(faceOrder.indexOf(side)-faceOrder.indexOf(shown.side)),shift)
       }else{
         next.animate([{opacity:0},{opacity:1}],{duration:200,easing:'ease-in-out'}).onfinish=()=>old.remove()
       }
     }
-    function draw(){
+    function draw(preview){
+      if(swipe)cancelSwipe()
       const seq=++epoch
+      if(preview){
+        const {layer,boxes,shift}=preview
+        layer.removeAttribute('aria-hidden')
+        layer.tabIndex=0
+        layer.style.left=''
+        delete layer.dataset.slot
+        present(layer,shift)
+        shown={side,black:d.black,product:d.product}
+        hits=boxes
+        return
+      }
       const visible=()=>!dead&&seq===epoch
       const changing=shown&&(shown.side!==side||shown.black!==d.black||shown.product!==d.product)
       const next=changing?canvas.cloneNode(false):canvas
@@ -464,18 +493,19 @@
         notice('Не удалось загрузить изображение. Проверь файл и соединение.')
       })
     }
-    function tools(reprice=true){
+    function tools(reprice=true,preview){
       const z=current()
-      track.style.touchAction=has(z)?'none':'pan-y'
       const available=ids(d)
       const realign=faces.querySelector('[aria-pressed=true]')?.dataset.face!==side
+      const resized=faces.querySelectorAll('button:not([hidden])').length!==available.length
       for(const b of faces.children){
         const id=b.dataset.face
         b.hidden=!available.includes(id)
         pressed(b,side===id)
         b.classList.toggle('marked',has(d.zones[id]))
       }
-      if(realign)alignFace()
+      if(resized||!faceBounds[side])alignFace()
+      else if(realign)positionPill()
       $('#activeSide').textContent={front:'Принт спереди',back:'Принт на спине',left:'Принт на левом рукаве',right:'Принт на правом рукаве'}[side]
       $('#removePrint').hidden=!z.src
       $('#uploadName').textContent=z.src?'Заменить · '+z.name:'Загрузить принт'
@@ -485,7 +515,7 @@
       $('#ink').hidden=!z.text
       $('#font').value=fontName(z.font);$('#font').style.fontFamily='"'+fontName(z.font)+'"'
       $('#fontSize').value=Math.round(z.size*100)
-      error();notice();draw()
+      error();notice();draw(preview)
       if(reprice)breakdown()
     }
     function refresh(){
@@ -523,6 +553,7 @@
     }
     window.addEventListener('keydown',onKey)
     function lock(on){
+      if(on&&swipe)cancelSwipe()
       loading=on
       root.setAttribute('aria-busy',String(on))
       for(const el of root.querySelectorAll('.controls,.receipt,.printTitle,#variants,.mobileTotal'))el.inert=on
@@ -554,38 +585,133 @@
       if(e.dataTransfer.files.length>1)return error('Перенеси один файл для выбранной стороны.')
       upload(e.dataTransfer.files[0])
     }
+    // The neighbouring view is drawn once. Until release, the selected side,
+    // controls, hit boxes and saved draft still belong to the current view.
+    function cancelSwipe(){
+      swipe.preview?.layer.remove()
+      swipe=null
+      track.style.transform=''
+      positionPill()
+    }
+    function followFinger(s){
+      const {preview,dx,width}=s
+      if(preview?.boxes){
+        preview.shift=clamp(dx/width,-1,1)
+        positionPill(preview.id,Math.abs(preview.shift))
+      }
+      // Gently resist at either end and while the adjacent photo is loading.
+      s.shift=preview?.shift??clamp(dx*.14,-24,24)/width
+      track.style.transform='translate3d('+s.shift*100+'%,0,0)'
+    }
+    function dragSide(e){
+      const s=swipe,dx=e.clientX-s.x,dy=e.clientY-s.y
+      if(!s.horizontal){
+        if(Math.max(Math.abs(dx),Math.abs(dy))<8)return
+        if(Math.abs(dx)<Math.abs(dy)*1.2){swipe=null;return}
+        s.horizontal=true
+      }
+      const direction=-Math.sign(dx)
+      s.dx=dx
+      s.target=direction?s.views[s.views.indexOf(side)+direction]:null
+      if(reduced.matches||!track.animate||slide||shown?.side!==side)return
+      faces.classList.remove('moving')
+      if(s.preview?.id!==s.target){
+        s.preview?.layer.remove()
+        s.preview=null
+        positionPill()
+        if(s.target){
+          const layer=canvas.cloneNode(false)
+          layer.tabIndex=-1
+          layer.setAttribute('aria-hidden','true')
+          layer.dataset.slot=direction
+          layer.style.left=direction*100+'%'
+          const preview=s.preview={id:s.target,layer}
+          const valid=()=>!dead&&swipe===s&&s.preview===preview
+          paint.render(d,s.target,layer.getContext('2d'),valid).then(boxes=>{
+            if(!valid())return
+            preview.boxes=boxes
+            track.append(layer)
+            followFinger(s)
+          }).catch(()=>{ /* A committed swipe retries through the normal draw path. */ })
+        }
+      }
+      followFinger(s)
+    }
+    function finishSwipe(e){
+      const s=swipe
+      swipe=null
+      const distance=Math.abs(s.dx)
+      const flick=distance>=30&&e.timeStamp-s.start<230
+      const commit=e.type==='pointerup'&&s.target&&(distance>=Math.min(72,s.width*.2)||flick)
+      track.style.transform=''
+      if(commit){
+        if(!s.preview?.boxes)s.preview?.layer.remove()
+        chooseFace(s.target,s.preview?.boxes?s.preview:null)
+      }else if(s.shift){
+        movePill(slideDuration(s.shift))
+        positionPill()
+        moveTrack(0,s.shift)
+      }else{
+        s.preview?.layer.remove()
+        positionPill()
+      }
+    }
     const touches=new Map()
     const gap=()=>{const [a,b]=[...touches.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])}
-    track.onpointerdown=e=>{
-      if(loading||e.target!==canvas||!hits.length||!has(current()))return
-      const p=pointer(d,side,canvas,e)
-      touches.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId)
-      if(touches.size===2&&current().src){
+    const hitAt=([px,py])=>hits.find(({b:[x,y,w,h]})=>px>=x-18&&px<=x+w+18&&py>=y-18&&py<=y+h+18)
+    // Keep native vertical scrolling on the garment. Only artwork drags and
+    // two-finger print resizing need to take over the browser's touch gesture.
+    viewport.addEventListener('touchstart',e=>{
+      if(!loading&&e.cancelable&&(gesture||e.touches.length>1&&current().src))e.preventDefault()
+    },{passive:false})
+    // Stop a horizontal fling from consuming the next tap on a side button.
+    viewport.addEventListener('touchmove',e=>{
+      if(swipe?.horizontal&&e.cancelable)e.preventDefault()
+    },{passive:false})
+    viewport.onpointerdown=e=>{
+      const touch=e.pointerType==='touch'
+      if(loading||(!touch&&e.target!==canvas))return
+      if(swipe)cancelSwipe()
+      touches.set(e.pointerId,[e.clientX,e.clientY])
+      viewport.setPointerCapture(e.pointerId)
+      if(touches.size>1){
+        if(touches.size!==2||!current().src||!hits.length)return
         if(!gesture)remember()
         gesture={w:current().w,dist:Math.max(1,gap())}
         return
       }
-      const hit=hits.find(({b:[x,y,w,h]})=>p[0]>=x-18&&p[0]<=x+w+18&&p[1]>=y-18&&p[1]<=y+h+18)
-      if(!hit)return
+      const p=hits.length&&e.target===canvas&&pointer(d,side,canvas,e)
+      const hit=p&&hitAt(p)
+      if(!hit){
+        if(touch&&e.isPrimary)swipe={x:e.clientX,y:e.clientY,start:e.timeStamp,width:viewport.clientWidth,views:ids(d),dx:0}
+        return
+      }
       remember()
       const [x,y,w,h]=hit.b
       gesture={layer:hit.kind,dx:p[0]-x-w/2,dy:p[1]-y-h/2,w,h}
     }
-    track.onpointermove=e=>{
-      if(!touches.has(e.pointerId)||!gesture||loading)return
-      const p=pointer(d,side,canvas,e);touches.set(e.pointerId,p)
-      const z=current(),g=gesture,[,,w,h]=zone(d,side)
+    viewport.onpointermove=e=>{
+      if(!touches.has(e.pointerId)||loading)return
+      touches.set(e.pointerId,[e.clientX,e.clientY])
+      if(swipe){dragSide(e);return}
+      if(!gesture)return
+      const z=current(),g=gesture
       if(g.dist&&touches.size===2){
         z.w=clamp(g.w*gap()/g.dist,.06,1)
         tools()
       }else if(g.layer){
+        const p=pointer(d,side,canvas,e),[,,w,h]=zone(d,side)
         if(g.layer==='text')z.textMoved=true
         z[g.layer==='art'?'x':'tx']=clamp((p[0]-g.dx)/w,g.w/2/w,1-g.w/2/w)
         z[g.layer==='art'?'y':'ty']=clamp((p[1]-g.dy)/h,g.h/2/h,1-g.h/2/h)
         draw()
       }
     }
-    track.onpointerup=track.onpointercancel=e=>{touches.delete(e.pointerId);if(gesture){gesture=null;sync()}}
+    viewport.onpointerup=viewport.onpointercancel=viewport.onlostpointercapture=e=>{
+      if(!touches.delete(e.pointerId))return
+      if(swipe)finishSwipe(e)
+      if(gesture){gesture=null;sync()}
+    }
     async function exportArt(action){
       if(loading)return
       const save=action==='save'
