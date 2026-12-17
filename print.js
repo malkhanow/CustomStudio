@@ -95,6 +95,11 @@
               <div><button id="white" aria-label="Белый" title="Белый"></button><button id="black" aria-label="Чёрный" title="Чёрный"></button></div>
             </div>
           </div>
+          <details id="sizeGuide">
+            <summary>Как выбрать размер</summary>
+            <div class="guideTable"></div>
+            <button type="button" class="textLink" id="askSize">Уточнить замеры в чате ↗</button>
+          </details>
           <div id="sizing">
             <div class="sizeHead"><span id="sizeLabel">Размер</span><span>Количество</span></div>
             <div id="counts"></div>
@@ -307,7 +312,32 @@
       const size=e.target.value
       if(size&&!d.quantities[size])change(()=>{d.quantities[size]=1})
     }
+    $('#askSize').onclick=()=>window.dispatchEvent(new CustomEvent('studio-size-help',{detail:d.product}))
+    function guide(){
+      const container=$('.guideTable'), config=window.studioSizeCharts?.[kind(d)]
+      $('#sizeGuide').hidden=kind(d)==='shopper'
+      if(container.dataset.product===d.product)return
+      container.dataset.product=d.product
+      container.replaceChildren(node('strong','',d.product))
+      if(config?.image){
+        const image=node('img');image.alt='Размеры модели «'+d.product+'»'
+        image.src=config.image
+        container.append(image)
+      }else if(config?.columns?.length&&config.rows?.length){
+        const table=node('table')
+        for(const [i,row] of [config.columns,...config.rows].entries()){
+          const tr=table.insertRow()
+          for(const cell of row)tr.append(node(i?'td':'th','',String(cell)))
+        }
+        container.append(table)
+      }else{
+        container.append(node('p','','Доступные размеры — '+sizes(d).join(', ')+'.'))
+        container.append(node('p','','Разложите похожую вещь ровно. Измерьте ширину между подмышками и длину от плеча до низа. Пришлите эти два замера в сантиметрах, и мы поможем выбрать размер.'))
+      }
+      if(config?.note)container.append(node('p','',config.note))
+    }
     function sizing(){
+      guide()
       const counts=d.quantities, list=sizes(d), chosen=Object.keys(counts)
       const available=list.filter(s=>!counts[s])
       const multi=chosen.length>1

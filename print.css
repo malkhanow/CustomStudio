@@ -230,3 +230,13 @@
  #quickCart{padding:11px 15px}
  .cartButtons .solid{font-size:13px}
 }
+
+#sizeGuide{margin:0 0 12px;color:#40526d;font-size:13px;line-height:1.55}
+#sizeGuide summary,#askSize{font-size:13px;color:var(--blue);font-weight:750;cursor:pointer}
+#sizeGuide[open]{background:#f4f7fc;padding:12px;border-radius:12px}
+#sizeGuide[open] summary{margin-bottom:10px}
+.guideTable{max-width:100%;overflow:auto}
+.guideTable img{display:block;width:100%;height:auto;margin:8px 0}
+.guideTable p{margin:6px 0 10px}
+.guideTable table{border-collapse:collapse;width:100%;margin:8px 0}
+.guideTable :is(td,th){border-bottom:1px solid #d5dfed;padding:6px;text-align:left}
