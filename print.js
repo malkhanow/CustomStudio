@@ -1,7 +1,7 @@
 (() => {
   'use strict'
   const {products,services,sides,kind,ids,has,printed,color,sizes,sizeText,rub,clamp,
-    create,changeProduct,zone,photo,receipt,position}=window.studioPrint
+    centerLayer,snapCoord,create,changeProduct,zone,photo,receipt,position}=window.studioPrint
   const {fonts,localFonts,fontName,renderer,pointer}=window.studioRender
   const fileData=f=>new Promise((resolve,reject)=>{
     const reader=new FileReader()
@@ -85,6 +85,25 @@
           <div class="previewWindow"><div class="previewTrack">
             <canvas width="1000" height="1000" tabindex="0" aria-label="Перетащи принт мышью или пальцем"></canvas>
           </div></div>
+          <div id="alignTools" hidden>
+            <div class="alignTop">
+              <div id="layers" role="group" aria-label="Что выровнять">
+                <button type="button" data-layer="art">Принт</button>
+                <button type="button" data-layer="text">Надпись</button>
+              </div>
+              <button id="magnet" type="button" aria-pressed="true" title="Притягивать к середине при перемещении">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 3h5v10a3 3 0 0 0 6 0V3h5v10a8 8 0 0 1-16 0zM4 8h5m6 0h5"/></svg>Магнит
+              </button>
+            </div>
+            <div class="alignAxes" role="group" aria-label="Выровнять в области печати">
+              <button type="button" data-axis="x" title="По центру ширины, высоту сохранить">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h6l-3-3m3 3-3 3m17-3h-6l3-3m-3 3 3 3"/></svg>По ширине</button>
+              <button type="button" data-axis="both" title="В центр области печати">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1.5"/></svg>По центру</button>
+              <button type="button" data-axis="y" title="По центру высоты, положение слева направо сохранить">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20M12 2v6l-3-3m3 3 3-3m-3 17v-6l-3 3m3-3 3 3"/></svg>По высоте</button>
+            </div>
+          </div>
           <div id="canvasNote" role="status"></div>
         </section>
         <div class="controls">
@@ -201,7 +220,7 @@
     fillFonts()
     localFonts().then(()=>{if(!dead){fillFonts();refresh()}})
     function notice(msg=''){
-      $('#canvasNote').textContent=msg || (has(current())?'Перетащи рисунок или надпись внутри рамки':'')
+      $('#canvasNote').textContent=msg || (has(current())?'Перетащи принт или надпись внутри рамки':'')
     }
     function error(msg=''){
       $('#editorAlert').hidden=!msg
@@ -493,7 +512,40 @@
         next.animate([{opacity:0},{opacity:1}],{duration:200,easing:'ease-in-out'}).onfinish=()=>old.remove()
       }
     }
-    function draw(preview){
+    let layerChoice='art',magnet=true,guideTimer
+    function updateLayers(){
+      const z=current()
+      $('#alignTools').hidden=!has(z)
+      if(!z.src)layerChoice='text'
+      else if(!z.text.trim())layerChoice='art'
+      for(const b of root.querySelectorAll('[data-layer]')){
+        b.hidden=b.dataset.layer==='art'?!z.src:!z.text.trim()
+        pressed(b,layerChoice===b.dataset.layer)
+      }
+    }
+    $('#alignTools').onclick=e=>{
+      const b=e.target.closest('button')
+      if(!b||loading||gesture)return
+      if(b.id==='magnet'){
+        magnet=!magnet;pressed(b,magnet)
+        notice(magnet?'Магнит включён. Подведи к середине рамки.':'Магнит выключен. Перемещай свободно.')
+        return
+      }
+      if(b.dataset.layer){layerChoice=b.dataset.layer;updateLayers();return}
+      const axis=b.dataset.axis
+      if(!axis)return
+      const z=current(),next={...z}
+      if(centerLayer(next,layerChoice,axis)){
+        remember()
+        Object.assign(z,next)
+        sync()
+      }
+      draw(null,{x:axis!=='y',y:axis!=='x'})
+      notice((layerChoice==='art'?'Принт':'Надпись')+' по центру '+(axis==='x'?'ширины':axis==='y'?'высоты':'области печати'))
+      guideTimer=setTimeout(()=>{if(!dead&&!gesture){draw();notice()}},1100)
+    }
+    function draw(preview,guides){
+      clearTimeout(guideTimer)
       if(swipe)cancelSwipe()
       const seq=++epoch
       if(preview){
@@ -511,7 +563,7 @@
       const changing=shown&&(shown.side!==side||shown.black!==d.black||shown.product!==d.product)
       const next=changing?canvas.cloneNode(false):canvas
       if(changing)hits=[]
-      paint.render(d,side,next.getContext('2d'),visible).then(boxes=>{
+      paint.render(d,side,next.getContext('2d'),visible,guides).then(boxes=>{
         if(!visible())return
         if(changing)present(next)
         shown={side,black:d.black,product:d.product}
@@ -537,6 +589,7 @@
       if(resized||!faceBounds[side])alignFace()
       else if(realign)positionPill()
       $('#activeSide').textContent={front:'Принт спереди',back:'Принт на спине',left:'Принт на левом рукаве',right:'Принт на правом рукаве'}[side]
+      updateLayers()
       $('#removePrint').hidden=!z.src
       $('#uploadName').textContent=z.src?'Заменить · '+z.name:'Загрузить принт'
       $('#zoomWrap').hidden=!z.src;$('#zoom').value=Math.round(z.w*100)
@@ -573,20 +626,22 @@
         if(key==='instructions')d.comment=el.value
         else current()[field]=el.type==='range'?Number(el.value)/100:el.value
         if(key==='ink')current().customInk=true
+        if(['letters','fontSize','ink','font'].includes(key))layerChoice='text'
+        if(key==='zoom')layerChoice='art'
         tools()
       }
       el.onchange=el.onblur=()=>{if(focusOp){focusOp=null;sync()}}
     }
     $('#undo').onclick=undo
     const onKey=e=>{
-      if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'&&!e.target.matches('input,textarea')){e.preventDefault();undo()}
+      if(e.target.id!=='studio-chat'&&(e.ctrlKey||e.metaKey)&&e.code==='KeyZ'&&!e.target.matches('input,textarea')){e.preventDefault();undo()}
     }
     window.addEventListener('keydown',onKey)
     function lock(on){
       if(on&&swipe)cancelSwipe()
       loading=on
       root.setAttribute('aria-busy',String(on))
-      for(const el of root.querySelectorAll('.controls,.receipt,.printTitle,#variants,.mobileTotal'))el.inert=on
+      for(const el of root.querySelectorAll('.controls,.receipt,.printTitle,#variants,.mobileTotal,#alignTools'))el.inert=on
     }
     async function upload(f){
       if(!f||loading)return
@@ -597,6 +652,7 @@
         if(dead)return
         remember()
         if(!current().textMoved)current().ty=.82
+        layerChoice='art'
         Object.assign(current(),{src,name:f.name.slice(-195),x:.5,y:.41,w:.58,ratio:img.naturalWidth/img.naturalHeight})
         sync();lock(false);refresh()
       }catch{error('Не удалось открыть файл. Попробуй другое изображение.');notice()}
@@ -706,7 +762,7 @@
       viewport.setPointerCapture(e.pointerId)
       if(touches.size>1){
         if(touches.size!==2||!current().src||!hits.length)return
-        if(!gesture)remember()
+        if(!gesture?.moved)remember()
         gesture={w:current().w,dist:Math.max(1,gap())}
         return
       }
@@ -716,7 +772,7 @@
         if(touch&&e.isPrimary)swipe={x:e.clientX,y:e.clientY,start:e.timeStamp,width:viewport.clientWidth,views:ids(d),dx:0}
         return
       }
-      remember()
+      layerChoice=hit.kind;updateLayers()
       const [x,y,w,h]=hit.b
       gesture={layer:hit.kind,dx:p[0]-x-w/2,dy:p[1]-y-h/2,w,h}
     }
@@ -731,16 +787,26 @@
         tools()
       }else if(g.layer){
         const p=pointer(d,side,canvas,e),[,,w,h]=zone(d,side)
+        const scale=canvas.getBoundingClientRect().width/1000
+        const radius=magnet&&!e.altKey?(e.pointerType==='touch'?7:5):0
+        const x=snapCoord(p[0]-g.dx,g.w,w,scale,radius)
+        const y=snapCoord(p[1]-g.dy,g.h,h,scale,radius)
+        const kx=g.layer==='art'?'x':'tx',ky=g.layer==='art'?'y':'ty'
+        if(x===z[kx]&&y===z[ky])return
+        if(!g.moved){remember();g.moved=true}
         if(g.layer==='text')z.textMoved=true
-        z[g.layer==='art'?'x':'tx']=clamp((p[0]-g.dx)/w,g.w/2/w,1-g.w/2/w)
-        z[g.layer==='art'?'y':'ty']=clamp((p[1]-g.dy)/h,g.h/2/h,1-g.h/2/h)
-        draw()
+        z[kx]=x;z[ky]=y
+        draw(null,radius?{x:x===.5,y:y===.5}:null)
       }
     }
     viewport.onpointerup=viewport.onpointercancel=viewport.onlostpointercapture=e=>{
       if(!touches.delete(e.pointerId))return
       if(swipe)finishSwipe(e)
-      if(gesture){gesture=null;sync()}
+      if(gesture){
+        const moved=gesture.moved||gesture.dist
+        gesture=null
+        if(moved){sync();draw();notice()}
+      }
     }
     async function exportArt(action){
       if(loading)return
@@ -807,7 +873,7 @@
     observer.observe($('.checkoutActions'))
     refresh()
     return ()=>{
-      dead=true;observer.disconnect();faceObserver.disconnect();paint.dispose()
+      dead=true;clearTimeout(guideTimer);observer.disconnect();faceObserver.disconnect();paint.dispose()
       slide?.cancel()
       window.removeEventListener('keydown',onKey)
       root.ondrop=root.ondragover=root.ondragleave=null

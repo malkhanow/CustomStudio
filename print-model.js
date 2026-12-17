@@ -30,6 +30,21 @@
   const sizeText = d => Object.entries(d.quantities).map(([s,n])=>s ? s+' × '+n : n+' шт.').join(', ')
   const rub = n => n.toLocaleString('ru-RU')+' ₽'
   const clamp = (n,min,max) => Math.min(max,Math.max(min,n))
+  // Local print coordinates are relative to the printable area, including tilted sleeves.
+  function centerLayer(z,layer,axis) {
+    const art=layer==='art'
+    if(art?!z.src:!z.text.trim())return false
+    const x=art?'x':'tx',y=art?'y':'ty'
+    const moveX=axis!=='y'&&z[x]!==.5,moveY=axis!=='x'&&z[y]!==.5
+    if(moveX)z[x]=.5
+    if(moveY)z[y]=.5
+    if(!art&&axis!=='x')z.textMoved=true
+    return moveX||moveY
+  }
+  function snapCoord(value,span,extent,pixelsPerUnit,radius){
+    const c=clamp(value,span/2,extent-span/2)
+    return Math.abs(c-extent/2)*pixelsPerUnit<=radius ? .5 : c/extent
+  }
   function create(product='Футболка стандарт') {
     const zones = {}
     for(const id of Object.keys(sides)) zones[id]={w:.52,x:.5,y:.36,tx:.5,ty:.35,size:.105,text:'',color:'#151923',font:'Manrope'}
@@ -110,5 +125,5 @@
       charges,serviceFee,design:d}
   }
   window.studioPrint={products,services,sides,kind,arm,ids,has,printed,color,sizes,quantity,sizeText,
-    rub,clamp,create,changeProduct,photo,zone,printCharge,receipt,position}
+    rub,clamp,centerLayer,snapCoord,create,changeProduct,photo,zone,printCharge,receipt,position}
 })()

@@ -164,3 +164,36 @@ test('direct order and mixed cart keep one PNG per mockup, separate originals an
   }
   assert.throws(()=>window.checkout.checkSize([{...items[0],photo:'a'.repeat(32*1024*1024)}]),/32 МиБ/);
 });
+
+test('print alignment isolates sides, respects each axis and leaves price and original untouched',()=>{
+  const d=model.create()
+  const z=d.zones.front
+  Object.assign(z,source,{x:.38,y:.61,text:'Studio',tx:.7,ty:.8})
+  const back=JSON.stringify(d.zones.back)
+  const price=JSON.stringify(model.receipt(d))
+  assert.equal(model.centerLayer(z,'art','x'),true)
+  assert.deepEqual([z.x,z.y,z.tx,z.ty],[.5,.61,.7,.8])
+  assert.equal(model.centerLayer(z,'art','x'),false)
+  model.centerLayer(z,'text','y')
+  assert.deepEqual([z.x,z.y,z.tx,z.ty],[.5,.61,.7,.5])
+  model.centerLayer(z,'art','both')
+  assert.deepEqual([z.x,z.y,z.tx,z.ty],[.5,.5,.7,.5])
+  assert.equal(JSON.stringify(d.zones.back),back)
+  assert.equal(JSON.stringify(model.receipt(d)),price)
+  assert.equal(z.src,source.src)
+})
+
+test('drag threshold is in screen pixels and covers every printable area',()=>{
+  for(const product of Object.keys(model.products)){
+    const d=model.create(product)
+    for(const id of model.ids(d)){
+      const [,,width,height]=model.zone(d,id)
+      for(const size of [width,height]){
+        assert.equal(model.snapCoord(size/2+10,size*.2,size,.5,6),.5)
+        assert.ok(model.snapCoord(size/2+10,size*.2,size,.5,0)>.5)
+        assert.ok(model.snapCoord(size/2+18,size*.2,size,.5,6)>.5)
+        assert.ok(Math.abs(model.snapCoord(-200,size*.2,size,.5,6)-.1)<1e-8)
+      }
+    }
+  }
+})

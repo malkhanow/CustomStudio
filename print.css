@@ -240,3 +240,44 @@
 .guideTable p{margin:6px 0 10px}
 .guideTable table{border-collapse:collapse;width:100%;margin:8px 0}
 .guideTable :is(td,th){border-bottom:1px solid #d5dfed;padding:6px;text-align:left}
+
+/* Alignment is always close to the visible side of the garment. */
+#alignTools{width:min(100%,410px);margin:2px 0 7px;background:white;padding:7px;border-radius:16px;box-shadow:0 2px 8px #1835530c;position:relative}
+.alignTop,#layers,.alignAxes,#alignTools button{display:flex;align-items:center;gap:4px}
+.alignTop{justify-content:space-between;margin-bottom:5px}
+#alignTools button{justify-content:center;min-height:34px;padding:4px 10px;border-radius:10px;font-size:13px;font-weight:700;color:#485971;background:transparent;white-space:nowrap;touch-action:manipulation}
+#alignTools button[aria-pressed=true]{color:#164fa8;background:#eaf2ff}
+#alignTools #magnet[aria-pressed=false]{text-decoration:line-through;color:#687284}
+#alignTools .alignAxes button{min-width:0;flex:1;background:#f3f5f9;color:#20354e;padding:5px 3px;min-height:42px}
+#alignTools .alignAxes button[data-axis=both]{color:white;background:#174ea6}
+#alignTools button:focus-visible{outline:2px solid #1263e1;outline-offset:1px}
+#alignTools button:active{transform:scale(.97)}
+.alignAxes svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+@media(hover:hover){#alignTools button:hover{box-shadow:inset 0 0 0 1px #74a4e5}}
+@media(min-width:781px){.canvasPanel:has(#alignTools:not([hidden])) canvas{width:min(100% - 20px,clamp(280px,100dvh - 340px,625px))}}
+@media(max-width:780px){
+ #alignTools{width:calc(100% - 8px);padding:6px;margin-top:3px}
+ #alignTools button{font-size:12px;min-height:36px}
+ #alignTools .alignAxes button{font-size:clamp(10px,3vw,13px);min-height:46px}
+ #alignTools .alignAxes svg{width:16px;height:16px}
+}
+@media(max-width:370px){#alignTools .alignAxes button{flex-direction:column;gap:2px}#alignTools button{padding-inline:6px}}
+
+/* The floating contact button has its own space beside checkout on narrow screens. */
+@media(max-width:1090px){
+  body:has(#printEditor .mobileTotal) #studio-chat{--bottom:calc(10px + env(safe-area-inset-bottom));--right:max(14px,env(safe-area-inset-right))}
+  body:has(#studio-chat) #printEditor .mobileTotal{padding-right:76px}
+}
+@media(min-width:781px) and (max-width:1090px){
+  body:has(#printEditor .mobileTotal) #studio-chat{--right:26px;--bottom:calc(17px + env(safe-area-inset-bottom))}
+}
+@media(max-width:650px){
+  body:has(#printEditor .mobileTotal) #studio-chat{--right:max(14px,calc(50vw - 280px))}
+  body:has(#studio-chat) #printEditor .checkoutActions{padding-right:52px}
+}
+@media(max-width:370px){
+  #printEditor #quickCart{padding:9px 10px;font-size:13px}
+  #printEditor #seeReceipt{font-size:11px}
+  body:has(#studio-chat) #printEditor .mobileTotal{padding-left:10px;padding-right:70px}
+  #printEditor .checkoutActions button{font-size:13px}
+}

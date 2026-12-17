@@ -13,8 +13,40 @@
       button{cursor:pointer;border:none;background:transparent;padding:0;font-weight:750}
       button:disabled{opacity:.6;cursor:wait}
       button:focus-visible,textarea:focus,input:focus{outline:3px solid #769bff;outline-offset:2px}
-      #open{position:relative;display:flex;align-items:center;gap:8px;padding:13px 19px;border-radius:28px;background:#174ea6;color:#fff;box-shadow:0 6px 24px #0e317537}
-      #open[data-new]:after{content:'';position:absolute;right:1px;top:0;width:13px;height:13px;background:#ffdb46;border:2px solid white;border-radius:50%}
+      :host{--size:60px;--right:max(24px,env(safe-area-inset-right));--bottom:calc(24px + env(safe-area-inset-bottom));right:var(--right);bottom:var(--bottom)}
+      #open,#dismiss{display:grid;place-items:center;position:relative;width:var(--size);height:var(--size);border-radius:50%;background:#164fba;color:white;box-shadow:0 6px 21px #082e7740,0 0 0 6px #236ad518;transition:transform .2s,background .2s}
+      #open:before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #3777ea;opacity:0;pointer-events:none}
+      #open:after{content:'Написать нам';position:absolute;right:calc(100% + 13px);padding:9px 14px;white-space:nowrap;background:#131d2e;border-radius:14px;color:#fff;font-size:13px;opacity:0;transform:translateX(6px);transition:.2s;pointer-events:none}
+      #open[data-new]:after{content:'Новый ответ';opacity:1;transform:none}
+      #open[data-new] i{position:absolute;right:0;top:0;width:17px;height:17px;background:#ffdb46;border:2px solid white;border-radius:50%}
+      #open[aria-expanded=true]{visibility:hidden}
+      @media(hover:hover){
+        #open:hover,#dismiss:hover{transform:translateY(-2px);background:#123d95}
+        #open:hover:after,#open:focus-visible:after{opacity:1;transform:none}
+        #channels :is(a,button):hover .name{color:#144db7;background:#f0f7ff}
+        #channels :is(a,button):hover .symbol{transform:scale(1.09)}
+      }
+      @keyframes halo{0%{opacity:.42;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.48)}}
+      @keyframes reveal{from{opacity:0;transform:translateY(12px)}}
+      @media(prefers-reduced-motion:no-preference){
+        #open:before{animation:halo 2.4s ease-out 3}
+        #channels[open]>*{animation:reveal .2s ease-out backwards}
+        #channels[open]>:nth-child(2){animation-delay:30ms}
+        #channels[open]>:nth-child(3){animation-delay:55ms}
+        #channels[open]>:nth-child(4){animation-delay:80ms}
+        #channels[open]>:nth-child(5){animation-delay:105ms}
+      }
+      #channels{position:fixed;inset:auto var(--right) var(--bottom) auto;padding:10px;margin:0 -10px -10px 0;background:transparent;box-shadow:none;width:max-content;max-width:95vw;max-height:calc(100dvh - var(--bottom));scrollbar-width:thin;overscroll-behavior:contain}
+      #channels[open]{display:flex;flex-direction:column;align-items:end;gap:11px}
+      #channels::backdrop{background:#0b152961;backdrop-filter:blur(3px)}
+      #channels :is(a,button:not(#dismiss)){min-height:48px;display:flex;align-items:center;justify-content:end;gap:12px;padding-right:calc((var(--size) - 48px)/2);text-decoration:none;font-weight:750;border-radius:28px;color:#152239;flex-shrink:0}
+      #channels a:focus-visible{outline:3px solid white;outline-offset:3px}
+      .name{font-size:14px;background:white;box-shadow:0 5px 16px #0f24451c;border-radius:13px;padding:8px 14px}
+      .symbol{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--tone);font:bold 17px Arial;box-shadow:0 3px 14px #0b152932;transition:transform .18s ease}
+      #channels #dismiss{color:#162138;background:white;box-shadow:0 5px 20px #0f244530;margin-top:3px;flex-shrink:0}
+      #write .name{background:#ffdf57}
+      #open[data-new]~#channels #write .name:after{content:' • Новый ответ'}
+      @media(max-height:540px){#channels[open]{gap:5px}:host{--bottom:12px!important}}
       dialog{color:inherit;border:0;border-radius:22px;margin:auto 22px 22px auto;padding:0;width:min(385px,95vw);max-width:100%;max-height:calc(100dvh - 44px);box-shadow:0 15px 70px #11224544}
       dialog::backdrop{background:#121f391c}
       form{display:flex;flex-direction:column;max-height:calc(100dvh - 44px)}
@@ -38,13 +70,19 @@
       #forget,#older{font-size:12px;color:#355896;padding:6px 0}
       #older{display:block;margin:auto}
       textarea{display:block;resize:vertical;min-height:60px;max-height:22dvh}
-      @media(max-width:1090px){:host{bottom:calc(88px + env(safe-area-inset-bottom));right:12px}
-        #open{padding:13px}#open span{display:none}
+      @media(max-width:1090px){:host{--size:50px;--bottom:calc(90px + env(safe-area-inset-bottom));--right:max(14px,env(safe-area-inset-right))}
+        #open svg{width:27px}
+        #open[data-new]:after{display:none}
+        #channels{max-height:calc(100dvh - var(--bottom) - 4px)}
         dialog{margin:auto 0 0;width:100vw;border-radius:20px 20px 0 0}
         dialog,form{max-height:calc(100dvh - 12px)}}
     </style>
-    <button id="open" aria-label="Чат со студией" aria-haspopup="dialog">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-13 8l-5 1 1-5a9 9 0 1 1 17-4Z"/><path d="M8 10h8m-8 4h5"/></svg><span>Чат со студией</span>
+    <button id="open" aria-label="Связаться со студией" aria-controls="channels" aria-expanded="false" aria-haspopup="dialog">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M22 14h2a5 5 0 0 1 5 5v9l-5-3h-6a5 5 0 0 1-5-5v-2" fill="#ffdb46"/>
+        <path d="M3 24V10a6 6 0 0 1 6-6h10a6 6 0 0 1 6 6v4a6 6 0 0 1-6 6h-9z" fill="#fff" stroke="#164fba" stroke-width="1.5"/>
+        <path d="M9 10h10M9 14h6" stroke="#164fba" stroke-width="2" stroke-linecap="round"/>
+      </svg><i aria-hidden="true"></i>
     </button>
     <dialog aria-label="Чат со студией" class="ym-hide-content">
       <form class="ym-disable-keys" autocomplete="off">
@@ -63,22 +101,39 @@
           <div id="bar"><button type="button" id="forget" hidden>Забыть чат на устройстве</button><span></span><button id="send">Отправить</button></div>
         </footer>
       </form>
+    </dialog>
+    <dialog id="channels" aria-label="Как связаться со студией">
+      <button id="write" type="button" autofocus><span class="name">Чат на сайте</span><span class="symbol" style="--tone:#164fba">
+        <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13 8l-5 1 1-5a9 9 0 1 1 17-4Z"/><path d="M8 10h8m-8 4h5"/></svg></span></button>
+      <a href="https://t.me/cstmstd" target="_blank" rel="noopener noreferrer"><span class="name">Telegram</span><span class="symbol" style="--tone:#159cda">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="white" aria-hidden="true"><path d="M21.8 3.2 2.5 10.7q-2 .9.2 1.6l4.8 1.5L18 7q.9-.5.3.2l-8.5 7.6L17 20q1.6 1.1 2-1l3.7-14.6q.4-1.6-.9-1.2Z"/></svg></span></a>
+      <a href="https://vk.com/cstmstd" target="_blank" rel="noopener noreferrer"><span class="name">ВКонтакте</span><span class="symbol" aria-hidden="true" style="--tone:#0878f8;letter-spacing:-1px;font-size:20px">VK</span></a>
+      <a href="https://max.ru/u/f9LHodD0cOKXCSHY-8x9y4CnsVZDpuSW8mDdPWQgsaXmqOvgThQMOOQfs94" target="_blank" rel="noopener noreferrer"><span class="name">MAX</span><span class="symbol" aria-hidden="true" style="--tone:linear-gradient(140deg,#16cbef,#365df7 50%,#9b37ec);font-size:14px">MAX</span></a>
+      <a href="tel:+79681807908"><span class="name">Позвонить</span><span class="symbol" style="--tone:#09865f">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h4l2 5-3 3q2 4 6 6l3-3 5 2v4q0 2-3 2Q3 19 2 6q0-3 2-3Z"/></svg></span></a>
+      <button id="dismiss" type="button" aria-label="Закрыть способы связи"><svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
     </dialog>`
   const $ = sel => root.querySelector(sel)
   const dlg=$('dialog'), text=$('#text'), log=$('#history'), list=$('#list'), key='studio-chat-v1'
   const fresh=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
   let ticket, active=false, busy=false, pending=null, reading=false, latest=0, displayed=[], revision=0
-  try{ticket=localStorage.getItem(key)}catch{}
+  try{
+    ticket=localStorage.getItem(key)
+    if(ticket)latest=Number(localStorage.getItem(key+'-seen'))||0
+  }catch{}
+  function seen(){
+    try{if(latest)localStorage.setItem(key+'-seen',String(latest))}catch{}
+  }
   const saved=!!ticket
-  if(!/^[a-f0-9]{64}$/.test(ticket||''))ticket=fresh()
+  if(!/^[a-f0-9]{64}$/.test(ticket||'')){ticket=fresh();latest=0}
   function remember(){
     try{localStorage.setItem(key,ticket)}catch{}
   }
   function reset(){
-    try{localStorage.removeItem(key)}catch{}
+    try{localStorage.removeItem(key);localStorage.removeItem(key+'-seen')}catch{}
     ticket=fresh();active=false;pending=null;latest=0;displayed=[]
     $('form').reset();list.replaceChildren();toggle(false)
-    $('#open').removeAttribute('data-new');$('#error').textContent=''
+    $('#open').removeAttribute('data-new');$('#open').setAttribute('aria-label','Связаться со студией');$('#error').textContent=''
   }
   function toggle(value){
     active=value;log.hidden=!active;$('#intro').hidden=active
@@ -92,8 +147,12 @@
     const prevTop=log.scrollTop, prevHeight=log.scrollHeight
     const end=prevHeight-log.clientHeight-prevTop<50
     const last=messages.at(-1)
-    if(!dlg.open&&last?.studio&&last.id>latest)$('#open').setAttribute('data-new','')
+    if(!older&&!dlg.open&&last?.studio&&last.id>latest){
+      $('#open').setAttribute('data-new','')
+      $('#open').setAttribute('aria-label','Новый ответ в чате со студией')
+    }
     if(!older)latest=last?.id||0
+    if(dlg.open)seen()
     const items=older?[...messages,...displayed]:result.more&&messages.length?
       [...displayed.filter(m=>m.id<messages[0].id),...messages]:messages
     if(older||items.length<=60)$('#older').hidden=!result.more
@@ -141,13 +200,28 @@
   }
   function open(question){
     if(!dlg.open)dlg.showModal()
-    $('#open').removeAttribute('data-new')
+    seen()
+    $('#open').removeAttribute('data-new');$('#open').setAttribute('aria-label','Связаться со студией')
     if(!text.value&&question)text.value=question
     if(active)log.scrollTop=log.scrollHeight
     if(saved||active)void read()
     ;(active?text:$('#name')).focus()
   }
-  $('#open').onclick=()=>open()
+  const menu=$('#channels'),toggleMenu=$('#open')
+  toggleMenu.onclick=()=>{
+    if(toggleMenu.hasAttribute('data-new'))return open()
+    menu.showModal()
+    toggleMenu.setAttribute('aria-expanded','true')
+  }
+  menu.onclose=()=>{
+    toggleMenu.setAttribute('aria-expanded','false')
+    if(!dlg.open)toggleMenu.focus({preventScroll:true})
+  }
+  menu.onclick=e=>{
+    if(e.target===menu||e.target.closest('a,#dismiss'))menu.close()
+  }
+  $('#write').onclick=()=>{menu.close();open()}
+  dlg.onclose=()=>toggleMenu.focus({preventScroll:true})
   $('#close').onclick=()=>dlg.close()
   $('#forget').onclick=()=>{if(!busy&&confirm('Убрать доступ к этой переписке на устройстве? История останется в студии.'))reset()}
   $('#older').onclick=()=>read(true)

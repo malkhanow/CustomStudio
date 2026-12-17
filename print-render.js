@@ -94,7 +94,7 @@
       garments.clear()
       artwork.clear()
     }
-    async function render(d,id,ctx,visible){
+    async function render(d,id,ctx,visible,guides){
       const z=d.zones[id], [x,y,w,h,,angle]=zone(d,id)
       const [garment,art]=await Promise.all([
         image(photo(d,id),'high'),z.src?image(z.src):null,
@@ -136,6 +136,17 @@
       if(visible){
         ctx.strokeStyle=d.black?'#ffffffb0':'#174ea6a8'
         ctx.lineWidth=2;ctx.setLineDash([11,8]);ctx.strokeRect(0,0,w,h)
+        // Editor-only guides stay out of the downloadable and submitted artwork.
+        if(guides){
+          ctx.save()
+          ctx.setLineDash([])
+          ctx.beginPath()
+          if(guides.x){ctx.moveTo(w/2,-12);ctx.lineTo(w/2,h+12)}
+          if(guides.y){ctx.moveTo(-12,h/2);ctx.lineTo(w+12,h/2)}
+          ctx.lineWidth=7;ctx.strokeStyle='#ffffffce';ctx.stroke()
+          ctx.lineWidth=3.5;ctx.strokeStyle='#006dec';ctx.stroke()
+          ctx.restore()
+        }
         if(!has(z)){
           ctx.font=face('Manrope',24);ctx.textAlign='center';ctx.fillStyle=d.black?'#eeeeee':'#455368'
           ctx.fillText('Место для принта',w/2,h/2,w-18)
