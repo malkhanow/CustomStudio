@@ -122,7 +122,10 @@ window.checkout = (() => {
       if (state.attachment.size > 24 * 1024 * 1024) throw Error(limitError);
       items[0].files.push({name:state.attachment.name,src:await fileData(state.attachment)});
     }
-    const body = JSON.stringify({name:form.name.trim(),contact:form.contact.trim(),source:orderSource,total,unpriced,items});
+    const telegram=(form.telegram||'').trim().replace(/^(?:https?:\/\/)?t\.me\//i,'').replace(/^@/,'').replace(/\/$/,'').toLowerCase();
+    if(telegram && (!/^[a-z][a-z0-9_]{2,31}$/.test(telegram) || !/^[+\d ().-]{7,30}$/.test(form.contact.trim())))
+      throw Error('Укажите телефон в первом поле и ник Telegram во втором. Для связи только через Telegram оставьте ник в первом поле.');
+    const body = JSON.stringify({name:form.name.trim(),contact:form.contact.trim(),...(telegram?{telegram}:{}),source:orderSource,total,unpriced,items});
     const bytes = new TextEncoder().encode(state.orderSeed + body);
     if (bytes.length - state.orderSeed.length > 32*1024*1024) throw Error(limitError);
     const digest = await crypto.subtle.digest('SHA-256',bytes);
@@ -154,6 +157,7 @@ window.checkout = (() => {
       activity();
       request.send(body);
     });
+    return id;
   }
   return {ready,save,submit,seed,lineTotal,checkSize,get storageWarning() { return storageWarning; }};
 })();

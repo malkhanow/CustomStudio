@@ -8,12 +8,12 @@
 <link rel="stylesheet" href="/studio.css">
 <link rel="stylesheet" href="/print.css?v=align1">
 <link rel="icon" href="/static/d8290e55.png">
-<script src="/checkout.js?v=studio2" defer></script>
+<script src="/checkout.js?v=flow10" defer></script>
 <script src="/static/react.js" defer></script>
 <script src="/static/react-dom.js" defer></script>
 <script src="/print-model.js?v=align1" defer></script>
 <script src="/print-render.js?v=align1" defer></script>
-<script src="/studio-chat.js?v=contacts2" defer></script>
+<script src="/studio-chat.js?v=flow10" defer></script>
 <script src="/size-charts.js?v=1" defer></script>
 <script src="/print.js?v=align1" defer></script>
 <script src="/start.js" defer></script>
@@ -1118,6 +1118,10 @@
               <label style="display:block; font-weight:700; font-size:13px; margin-bottom:6px;" for="order-contact">Телефон или Telegram</label>
               <input class="ym-disable-keys" id="order-contact" type="text" value="{{ form.contact }}" sc-camel-on-change="{{ setField.contact }}" placeholder="+7 999 000-00-00 или @username" style="width:100%; padding:13px 14px; border-radius:{{ smallRadius }}px; border:1.5px solid #DCE2EE; font-size:16px;">
             </div>
+            <div>
+              <label for="order-telegram" style="display:block;font-weight:700;font-size:13px;margin-bottom:6px">Ник Telegram <span style="font-weight:500;color:#5a667c">· если выше указан телефон</span></label>
+              <input class="ym-disable-keys" id="order-telegram" value="{{ form.telegram }}" sc-camel-on-change="{{ setField.telegram }}" maxlength="65" autocapitalize="none" spellcheck="false" placeholder="@username · необязательно" style="width:100%;padding:13px 14px;border-radius:{{ smallRadius }}px;border:1.5px solid #DCE2EE;font-size:16px">
+            </div>
           </div>
           <sc-if value="{{ orderShowCommentAndFile }}">
           <div>
@@ -1132,6 +1136,10 @@
             </label><sc-if value="{{ hasAttachment }}"><button type="button" class="textLink" sc-camel-on-click="{{ clearArt }}">Убрать файл</button></sc-if>
           </div>
           </sc-if>
+          <label style="display:flex;gap:10px;align-items:flex-start;color:#293752;font-size:14px;cursor:pointer">
+            <input id="order-chat-opt-in" type="checkbox" class="ym-disable-keys" style="width:19px;height:19px;flex-shrink:0;margin:1px 0;accent-color:#2853cf">
+            <span>Обсуждать заказ в чате на сайте<br><small style="color:#52627d">Получать сообщения студии и сохранять доступ к этому чату в этом браузере.</small></span>
+          </label>
           <button class="sendOrder" type="button" style="border:0; font-family:inherit; background:{{ submitBg }}; color:#fff; padding:16px; border-radius:{{ buttonRadius }}px; font-weight:700; text-align:center; cursor:pointer; font-size:16px; opacity:{{ submittingOpacity }}; pointer-events:{{ submittingPointer }};" style-hover="opacity:0.92" sc-camel-on-click="{{ submitForm }}">{{ orderSubmitLabel }}</button>
           <sc-if value="{{ submitError }}">
             <div role="alert" style="background:#FDECEC; border:1px solid #F3B9B9; border-radius:{{ smallRadius }}px; padding:14px 16px; font-size:14px; color:#8A2A2A; line-height:1.5;">
@@ -1215,7 +1223,7 @@ class Component extends DCLogic {
     cardIndex: {},
     cardColor: {},
     orderSource: 'home',
-    form: { name: '', contact: '', product: '', method: 'DTF', qty: '', size: '', comment: '' },
+    form: { name: '', contact: '', telegram: '', product: '', method: 'DTF', qty: '', size: '', comment: '' },
     formSubmitted: false,
     attachment: null,
     wordmarkIndex: 0,
@@ -1505,10 +1513,12 @@ class Component extends DCLogic {
     const sent = this.state;
     this.setState({submitting:true,submitError:''});
     try {
-      await window.checkout.submit(sent,sent.orderSnapshot,this.parsePrice);
+      const chatRequested=document.getElementById('order-chat-opt-in')?.checked;
+      const receipt=await window.checkout.submit(sent,sent.orderSnapshot,this.parsePrice);
+      if(chatRequested && receipt)window.dispatchEvent(new CustomEvent('studio-order-chat',{detail:receipt}));
       this.setState(current => ({
         submitting:false, formSubmitted:true, orderSeed:window.checkout.seed(),
-        form:{...current.form,name:'',contact:'',comment:''}, attachment:null,
+        form:{...current.form,name:'',contact:'',telegram:'',comment:''}, attachment:null,
         ...(sent.orderSource === 'cart' && current.cart === sent.cart ? {cart:{},studioEdit:null} : {}),
         ...(sent.orderSource === 'constructor' && current.orderSnapshot===sent.orderSnapshot ? {orderSnapshot:null,orderMockupDataUrl:null} : {})
       }));
@@ -1721,7 +1731,7 @@ class Component extends DCLogic {
     const rub = window.studioPrint.rub;
     const estimate = rows.some(([,it])=>it.serviceFee);
     const setField = {};
-    ['name', 'contact', 'product', 'method', 'qty', 'size', 'comment'].forEach((f) => {
+    ['name', 'contact', 'telegram', 'product', 'method', 'qty', 'size', 'comment'].forEach((f) => {
       setField[f] = (e) => this.setState((s) => ({ form: { ...s.form, [f]: e.target.value } }));
     });
     const productOptions = ['Выберите изделие', ...products.map((p) => p.name)];

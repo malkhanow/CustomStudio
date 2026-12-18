@@ -13,9 +13,12 @@
       button{cursor:pointer;border:none;background:transparent;padding:0;font-weight:750}
       button:disabled{opacity:.6;cursor:wait}
       button:focus-visible,textarea:focus,input:focus{outline:3px solid #769bff;outline-offset:2px}
-      :host{--size:60px;--right:max(24px,env(safe-area-inset-right));--bottom:calc(24px + env(safe-area-inset-bottom));right:var(--right);bottom:var(--bottom)}
+      :host{--size:68px;--right:max(24px,env(safe-area-inset-right));--bottom:calc(24px + env(safe-area-inset-bottom));right:var(--right);bottom:var(--bottom)}
       #open,#dismiss{display:grid;place-items:center;position:relative;width:var(--size);height:var(--size);border-radius:50%;background:#164fba;color:white;box-shadow:0 6px 21px #082e7740,0 0 0 6px #236ad518;transition:transform .2s,background .2s}
-      #open:before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #3777ea;opacity:0;pointer-events:none}
+      #open{isolation:isolate;background:linear-gradient(125deg,#0864ed,#5440d7 45%,#862ce0 65%,#235aff);background-size:230% 160%;box-shadow:0 6px 26px #4938e542,0 0 0 5px #504ae416}
+      #open:before,#open b{content:'';position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(#4bd7ff,#295dff,#bc56ff,#5240ff,#4bd7ff);opacity:0;pointer-events:none;z-index:-1}
+      #open:before{mask:radial-gradient(closest-side,transparent 83%,black 86%);-webkit-mask:radial-gradient(closest-side,transparent 83%,black 86%)}
+      #open b{filter:blur(6px)}
       #open:after{content:'Написать нам';position:absolute;right:calc(100% + 13px);padding:9px 14px;white-space:nowrap;background:#131d2e;border-radius:14px;color:#fff;font-size:13px;opacity:0;transform:translateX(6px);transition:.2s;pointer-events:none}
       #open[data-new]:after{content:'Новый ответ';opacity:1;transform:none}
       #open[data-new] i{position:absolute;right:0;top:0;width:17px;height:17px;background:#ffdb46;border:2px solid white;border-radius:50%}
@@ -26,10 +29,24 @@
         #channels :is(a,button):hover .name{color:#144db7;background:#f0f7ff}
         #channels :is(a,button):hover .symbol{transform:scale(1.09)}
       }
-      @keyframes halo{0%{opacity:.42;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.48)}}
+      @keyframes halo{0%{opacity:.8;transform:scale(.97) rotate(0)}85%,100%{opacity:0;transform:scale(1.48) rotate(150deg)}}
+      @keyframes glow{0%,100%{opacity:.18;transform:scale(1)}50%{opacity:.48;transform:scale(1.18)}}
+      @keyframes shift{to{background-position:100% 80%}}
+      @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.93)}to{opacity:1;transform:none}}
+      @keyframes shrink{from{opacity:1;transform:none}to{opacity:0;transform:translateY(14px) scale(.93)}}
+      @keyframes dim{from{opacity:1}to{opacity:0}}
+      @keyframes fade{from{opacity:0}to{opacity:1}}
+      dialog{transform-origin:bottom right}
+      dialog[open]{animation:rise .23s cubic-bezier(.16,.8,.25,1) both}
+      dialog[open]::backdrop{animation:fade .2s ease both}
+      dialog[open][data-closing]{pointer-events:none;animation:shrink .17s ease both}
+      dialog[open][data-closing]::backdrop{animation:dim .17s ease both}
+      @media(prefers-reduced-motion:reduce){dialog[open],dialog[open]::backdrop{animation:none}}
       @keyframes reveal{from{opacity:0;transform:translateY(12px)}}
       @media(prefers-reduced-motion:no-preference){
-        #open:before{animation:halo 2.4s ease-out 3}
+        #open{animation:shift 3.2s ease-in-out infinite alternate}
+        #open:before{animation:halo 1.95s ease-out infinite}
+        #open b{animation:glow 1.95s ease-in-out infinite}
         #channels[open]>*{animation:reveal .2s ease-out backwards}
         #channels[open]>:nth-child(2){animation-delay:30ms}
         #channels[open]>:nth-child(3){animation-delay:55ms}
@@ -50,7 +67,7 @@
       dialog{color:inherit;border:0;border-radius:22px;margin:auto 22px 22px auto;padding:0;width:min(385px,95vw);max-width:100%;max-height:calc(100dvh - 44px);box-shadow:0 15px 70px #11224544}
       dialog::backdrop{background:#121f391c}
       form{display:flex;flex-direction:column;max-height:calc(100dvh - 44px)}
-      header{background:#174ea6;color:white;display:flex;align-items:center;justify-content:space-between;padding:15px 18px;font-size:16px}
+      header{background:linear-gradient(110deg,#124dc1,#6039d8);color:white;display:flex;align-items:center;justify-content:space-between;padding:15px 18px;font-size:16px}
       header small{font-weight:500;display:block;font-size:12px;opacity:.9}
       #close{width:36px;height:36px;font-size:26px}
       section{padding:16px;overflow:auto;overscroll-behavior:contain}
@@ -64,25 +81,38 @@
       article.mine{background:#174ea6;color:white;margin-left:auto;margin-right:0;border-radius:16px 16px 4px 16px}
       time{font-size:11px;opacity:.78;display:block;margin-top:3px;text-align:right}
       footer{padding:12px 16px max(16px,env(safe-area-inset-bottom))}
+      #tools{display:flex;align-items:center;gap:4px}
+      #tools button,#emoji button{display:grid;place-items:center;width:39px;height:39px;color:#2850be;background:#f0f4ff;border-radius:12px}
+      #tools button:hover,#tools [aria-expanded=true],#emoji button:hover{background:#e2e8ff}
+      #emoji{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;gap:3px;padding:6px;margin-bottom:8px;border-radius:14px;background:#f0f4ff;font-size:21px}
+      #emoji button{width:100%;height:34px}
+      #picked{max-height:105px;overflow:auto}
+      #picked div{display:flex;gap:8px;align-items:center;background:#f0f4ff;padding:3px 8px;margin-bottom:6px;font-size:13px;border-radius:9px}
+      #picked span{text-overflow:ellipsis;white-space:nowrap;overflow:hidden;flex:1}
+      #picked button{height:32px;width:32px;font-size:20px}
+      form[data-drop]:after{content:'Отпустите файлы здесь';display:grid;place-items:center;text-align:center;position:absolute;inset:9px;background:#f2f5fff5;color:#283ea9;font-weight:800;border:2px dashed #5044e1;border-radius:16px;pointer-events:none}
+      #forget{display:block;margin:auto}
+      #hint{color:#5d6c84;font-size:11px;margin:6px 0}
+      footer{overflow:auto;flex-shrink:0;max-height:56dvh}
       #send{font-size:14px;border-radius:12px;padding:12px 14px;background:#ffdb46}
       #bar{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
       #error{font-size:13px;color:#a52816}
       #forget,#older{font-size:12px;color:#355896;padding:6px 0}
       #older{display:block;margin:auto}
       textarea{display:block;resize:vertical;min-height:60px;max-height:22dvh}
-      @media(max-width:1090px){:host{--size:50px;--bottom:calc(90px + env(safe-area-inset-bottom));--right:max(14px,env(safe-area-inset-right))}
-        #open svg{width:27px}
+      @media(max-width:1090px){:host{--size:58px;--bottom:calc(90px + env(safe-area-inset-bottom));--right:max(14px,env(safe-area-inset-right))}
+        #open svg{width:32px}
         #open[data-new]:after{display:none}
         #channels{max-height:calc(100dvh - var(--bottom) - 4px)}
         dialog{margin:auto 0 0;width:100vw;border-radius:20px 20px 0 0}
         dialog,form{max-height:calc(100dvh - 12px)}}
     </style>
     <button id="open" aria-label="Связаться со студией" aria-controls="channels" aria-expanded="false" aria-haspopup="dialog">
-      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <svg width="37" height="37" viewBox="0 0 32 32" fill="none" aria-hidden="true">
         <path d="M22 14h2a5 5 0 0 1 5 5v9l-5-3h-6a5 5 0 0 1-5-5v-2" fill="#ffdb46"/>
         <path d="M3 24V10a6 6 0 0 1 6-6h10a6 6 0 0 1 6 6v4a6 6 0 0 1-6 6h-9z" fill="#fff" stroke="#164fba" stroke-width="1.5"/>
         <path d="M9 10h10M9 14h6" stroke="#164fba" stroke-width="2" stroke-linecap="round"/>
-      </svg><i aria-hidden="true"></i>
+      </svg><b></b><i aria-hidden="true"></i>
     </button>
     <dialog aria-label="Чат со студией" class="ym-hide-content">
       <form class="ym-disable-keys" autocomplete="off">
@@ -97,8 +127,16 @@
         <section id="history" hidden><button type="button" id="older" hidden>Ранее</button><div id="list" role="log" aria-live="polite"></div></section>
         <footer>
           <div id="error" role="status"></div>
+          <div id="picked"></div>
+          <div id="emoji" aria-label="Эмодзи" hidden></div>
+          <input type="file" id="files" class="ym-disable-keys" accept=".jpg,.jpeg,.png,.webp,.pdf,.psd" multiple hidden>
           <textarea id="text" class="ym-disable-keys" rows="2" aria-label="Сообщение" maxlength="2000" placeholder="Ваш вопрос…" required></textarea>
-          <div id="bar"><button type="button" id="forget" hidden>Забыть чат на устройстве</button><span></span><button id="send">Отправить</button></div>
+          <div id="bar"><div id="tools">
+            <button type="button" id="attach" aria-label="Прикрепить файлы" title="Прикрепить файлы"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11 12 20a6 6 0 0 1-8-9l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 1 1-3-3l8-8"/></svg></button>
+            <button type="button" id="smile" aria-label="Эмодзи" aria-controls="emoji" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9v.4M15 9v.4"/></svg></button>
+          </div><button id="send">Отправить</button></div>
+          <div id="hint">JPG, PNG, WebP, PDF и PSD · до 5 файлов, всего 12 МБ</div>
+          <button type="button" id="forget" hidden>Забыть чат на устройстве</button>
         </footer>
       </form>
     </dialog>
@@ -132,7 +170,7 @@
   function reset(){
     try{localStorage.removeItem(key);localStorage.removeItem(key+'-seen')}catch{}
     ticket=fresh();active=false;pending=null;latest=0;displayed=[]
-    $('form').reset();list.replaceChildren();toggle(false)
+    files=[];refreshFiles();emojis(false);$('form').reset();list.replaceChildren();toggle(false)
     $('#open').removeAttribute('data-new');$('#open').setAttribute('aria-label','Связаться со студией');$('#error').textContent=''
   }
   function toggle(value){
@@ -161,7 +199,7 @@
     list.replaceChildren(...items.map(m=>{
       const row=document.createElement('article')
       row.className=m.studio?'':'mine'
-      row.textContent=m.text
+      row.textContent=[m.text,...(m.files||[]).map(name=>'📎 '+name)].filter(Boolean).join('\n')
       const time=document.createElement('time')
       time.dateTime=m.time
       time.textContent=(m.studio?'Студия · ':'')+new Date(m.time).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
@@ -174,7 +212,7 @@
     const response=await fetch('https://z53806.adman.cloud/api/visitor-chat',{
       method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
       headers:{'Content-Type':'text/plain;charset=UTF-8'},
-      body:JSON.stringify({ticket,...extra}),signal:AbortSignal.timeout(15000)})
+      body:JSON.stringify({ticket,...extra}),signal:AbortSignal.timeout(extra.files?.length?90000:15000)})
     if(!response.ok)throw Object.assign(Error(),{status:response.status})
     return response.json()
   }
@@ -182,6 +220,9 @@
     if(e.status===410)reset()
     $('#error').textContent=({400:'Проверьте имя, номер телефона и текст сообщения.',
       409:'Не удалось связать чат с номером. Свяжитесь со студией по телефону.',
+      413:'Слишком большой файл. До 5 файлов общим размером 12 МБ.',
+      415:'Подойдут JPG, PNG, WebP, PDF или PSD. Проверьте формат и имя файла.',
+      507:'Сейчас нет места для вложений. Попробуйте позже.',
       410:'Срок хранения доступа истёк. Начните новый чат.',
       429:'Слишком много запросов. Попробуйте позже.'})[e.status]||'Нет связи со студией. Повторите попытку.'
   }
@@ -207,7 +248,16 @@
     if(saved||active)void read()
     ;(active?text:$('#name')).focus()
   }
+  function hide(el,then){
+    if(!el.open||el.hasAttribute('data-closing'))return
+    const finish=()=>{el.close();delete el.dataset.closing;then?.()}
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches)return finish()
+    el.dataset.closing=''
+    setTimeout(finish,170)
+  }
   const menu=$('#channels'),toggleMenu=$('#open')
+  for(const node of [dlg,menu])node.oncancel=e=>{e.preventDefault();hide(node)}
+  dlg.onclick=e=>{if(e.target===dlg)hide(dlg)}
   toggleMenu.onclick=()=>{
     if(toggleMenu.hasAttribute('data-new'))return open()
     menu.showModal()
@@ -218,35 +268,125 @@
     if(!dlg.open)toggleMenu.focus({preventScroll:true})
   }
   menu.onclick=e=>{
-    if(e.target===menu||e.target.closest('a,#dismiss'))menu.close()
+    if(e.target===menu||e.target.closest('a,#dismiss'))hide(menu)
   }
-  $('#write').onclick=()=>{menu.close();open()}
+  $('#write').onclick=()=>hide(menu,()=>open())
   dlg.onclose=()=>toggleMenu.focus({preventScroll:true})
-  $('#close').onclick=()=>dlg.close()
+  $('#close').onclick=()=>hide(dlg)
   $('#forget').onclick=()=>{if(!busy&&confirm('Убрать доступ к этой переписке на устройстве? История останется в студии.'))reset()}
   $('#older').onclick=()=>read(true)
   window.addEventListener('studio-size-help',e=>open('Подскажите, пожалуйста, замеры модели «'+e.detail+'».'))
+  let files=[]
+  const fileInput=$('#files'),form=$('form')
+  function refreshFiles(){
+    text.required=!files.length
+    $('#picked').replaceChildren(...files.map((f,i)=>{
+      const row=document.createElement('div'), label=document.createElement('span'), remove=document.createElement('button')
+      label.textContent=f.name+' · '+Math.ceil(f.size/1024)+' КБ'
+      remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Убрать '+f.name)
+      remove.onclick=()=>{if(!busy){files.splice(i,1);pending=null;refreshFiles()}}
+      row.append(label,remove);return row
+    }))
+  }
+  function attach(batch){
+    if(busy||!batch.length)return
+    const next=[...files,...batch]
+    if(next.length>5||next.reduce((s,f)=>s+f.size,0)>12*1024*1024)return fail({status:413})
+    if(next.some(f=>!f.size||!/[.](jpe?g|png|pdf|psd|webp)$/i.test(f.name)))return fail({status:415})
+    files=next;pending=null;$('#error').textContent='';refreshFiles()
+  }
+  function encode(f){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader()
+      reader.onerror=()=>reject({status:415})
+      reader.onload=()=>resolve({
+        name:f.name.replace(/[^\p{L}\p{N}_ ()+,.@-]/gu,'_').replace(/^[.]+/,'_').slice(-110),
+        data:reader.result.split(',')[1]})
+      reader.readAsDataURL(f)
+    })
+  }
+  $('#attach').onclick=()=>fileInput.click()
+  fileInput.onchange=()=>{attach(fileInput.files);fileInput.value=''}
+  form.ondragover=e=>{
+    if(!e.dataTransfer.types.includes('Files'))return
+    e.preventDefault()
+    if(!busy)form.dataset.drop=''
+  }
+  form.ondragleave=e=>{if(!form.contains(e.relatedTarget))delete form.dataset.drop}
+  form.ondrop=e=>{e.preventDefault();delete form.dataset.drop;attach(e.dataTransfer.files)}
+  text.onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files)}}
+  function emojis(show){
+    $('#emoji').hidden=!show;$('#smile').setAttribute('aria-expanded',String(show))
+  }
+  $('#smile').onclick=()=>emojis($('#emoji').hidden)
+  for(const item of ['😊','👍','❤️','🔥','👏','🙏','😍','🎉','👌','🤝','✨','👕']){
+    const b=document.createElement('button')
+    b.type='button';b.textContent=item
+    b.onclick=()=>{
+      if(!busy&&text.value.length+item.length-(text.selectionEnd-text.selectionStart)<=2000)
+        text.setRangeText(item,text.selectionStart,text.selectionEnd,'end')
+      emojis(false);text.focus()
+    }
+    $('#emoji').append(b)
+  }
   $('form').onsubmit=async e=>{
     e.preventDefault()
-    if(busy||!text.value.trim())return
+    if(busy||(!text.value.trim()&&!files.length))return
     if(!active&&!/^(?:7|8)?[3489]\d{9}$/.test($('#phone').value.replace(/\D/g,'')))return fail({status:400})
     const value=text.value.trim()
     if(pending?.text!==value)pending={key:crypto.randomUUID(),text:value}
     revision++;busy=true;$('#send').disabled=text.disabled=true;$('#error').textContent=''
+    $('#send').textContent='Отправляем…';emojis(false)
     try{
       remember()
+      if(files.length&&!pending.files)pending.files=await Promise.all(files.map(encode))
       const data=await exchange({...pending,...(active?{}:{name:$('#name').value,phone:$('#phone').value,company:$('#company').value,agree:$('#agree').checked})})
-      render(data,false,true);pending=null;text.value=''
+      render(data,false,true);pending=null;text.value='';files=[];refreshFiles()
       $('#name').value=$('#phone').value=''
     }catch(e){fail(e)}
-    finally{busy=false;$('#send').disabled=text.disabled=false;if(dlg.open)text.focus()}
+    finally{busy=false;$('#send').textContent='Отправить';$('#send').disabled=text.disabled=false;if(dlg.open)text.focus()}
   }
   text.onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){
       e.preventDefault();$('form').requestSubmit()
     }
   }
-  if(saved)void read()
+  // A checkout ticket starts a separate thread. Neither the order number
+  // nor the phone from the form grants access to an existing conversation.
+  const claimKey=key+'-checkout'
+  async function connectOrder(claim){
+    let result
+    for(let i=0;i<8;i++){
+      try{
+        result=await exchange(claim)
+        break
+      }catch(e){
+        if(![425,502,503,504,undefined].includes(e.status))break
+        await new Promise(resolve=>setTimeout(resolve,Math.min(500*2**i,4500)))
+      }
+    }
+    if(!result?.active){
+      try{sessionStorage.removeItem(claimKey)}catch{}
+      open()
+      $('#error').textContent='Заказ отправлен. Подключить чат пока не удалось. Вы можете написать студии здесь.'
+      return
+    }
+    revision++
+    text.value='';files=[];refreshFiles();emojis(false)
+    ticket=claim.ticket;latest=0;displayed=[];pending=null
+    try{sessionStorage.removeItem(claimKey)}catch{}
+    remember();render(result,false,true);open()
+  }
+  window.addEventListener('studio-order-chat',e=>{
+    if(!/^[a-f0-9]{64}$/.test(e.detail))return
+    const claim={ticket:fresh(),key:crypto.randomUUID(),agree:true,receipt:e.detail,text:'Хочу обсудить заказ в чате на сайте.'}
+    try{sessionStorage.setItem(claimKey,JSON.stringify(claim))}catch{}
+    void connectOrder(claim)
+  })
+  let claim
+  try{claim=JSON.parse(sessionStorage.getItem(claimKey))}catch{}
+  if(claim?.receipt)void connectOrder(claim)
+  else if(saved)void read()
   let ticks=0
   setInterval(()=>{if(active&&!document.hidden&&(dlg.open||++ticks%5===0))void read()},4000)
 })()
