@@ -79,6 +79,19 @@
       #history{background:#f2f5fc;height:min(355px,46dvh);min-height:84px}
       article{background:#fff;margin:0 auto 9px 0;width:fit-content;max-width:88%;border-radius:16px 16px 16px 4px;padding:10px 13px;overflow-wrap:anywhere;white-space:pre-wrap}
       article.mine{background:#174ea6;color:white;margin-left:auto;margin-right:0;border-radius:16px 16px 4px 16px}
+      .media{display:grid;gap:4px;margin-top:6px;max-width:100%;min-width:0}
+      .media:first-child{margin-top:0}
+      .media .view,.media video{width:205px;max-width:100%;height:145px;background:#8195b820;border-radius:10px;overflow:hidden;font-size:12px}
+      .view img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
+      .save{display:flex;align-items:center;text-align:left;gap:6px;padding:7px 8px;min-width:0;border-radius:9px;background:#2253b511;color:#154cb3;font-size:12px}
+      .mine .save{color:white;background:#ffffff20}
+      .save span{flex:1;overflow-wrap:anywhere;white-space:normal}
+      .save svg{flex-shrink:0}
+      #viewer{margin:auto;padding:10px;background:#101932;color:white;width:fit-content;max-width:96vw;max-height:96dvh}
+      #viewer::backdrop{background:#06102dc9}
+      #viewer img{display:block;max-width:90vw;max-height:78dvh;object-fit:contain;margin:auto}
+      #viewer div{display:flex;justify-content:space-between;align-items:center;gap:12px}
+      #viewer button,#viewer a{padding:9px 12px;color:white;font-size:14px}
       time{font-size:11px;opacity:.78;display:block;margin-top:3px;text-align:right}
       footer{padding:12px 16px max(16px,env(safe-area-inset-bottom))}
       #tools{display:flex;align-items:center;gap:4px}
@@ -129,16 +142,20 @@
           <div id="error" role="status"></div>
           <div id="picked"></div>
           <div id="emoji" aria-label="Эмодзи" hidden></div>
-          <input type="file" id="files" class="ym-disable-keys" accept=".jpg,.jpeg,.png,.webp,.pdf,.psd" multiple hidden>
+          <input type="file" id="files" class="ym-disable-keys" accept=".jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.pdf,.psd,.ai,.cdr,.zip,.docx,.xlsx,.pptx,.txt,.mp4,.mov" multiple hidden>
           <textarea id="text" class="ym-disable-keys" rows="2" aria-label="Сообщение" maxlength="2000" placeholder="Ваш вопрос…" required></textarea>
           <div id="bar"><div id="tools">
             <button type="button" id="attach" aria-label="Прикрепить файлы" title="Прикрепить файлы"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11 12 20a6 6 0 0 1-8-9l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 1 1-3-3l8-8"/></svg></button>
             <button type="button" id="smile" aria-label="Эмодзи" aria-controls="emoji" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9v.4M15 9v.4"/></svg></button>
           </div><button id="send">Отправить</button></div>
-          <div id="hint">JPG, PNG, WebP, PDF и PSD · до 5 файлов, всего 12 МБ</div>
+          <div id="hint">Фото, GIF, видео, документы и ZIP · до 5 файлов, всего 12 МБ</div>
           <button type="button" id="forget" hidden>Забыть чат на устройстве</button>
         </footer>
       </form>
+    </dialog>
+    <dialog id="viewer" class="ym-hide-content" aria-label="Просмотр фотографии">
+      <img alt="">
+      <div><a download>Скачать оригинал</a><button type="button" autofocus>Закрыть</button></div>
     </dialog>
     <dialog id="channels" aria-label="Как связаться со студией">
       <button id="write" type="button" autofocus><span class="name">Чат на сайте</span><span class="symbol" style="--tone:#164fba">
@@ -168,6 +185,7 @@
     try{localStorage.setItem(key,ticket)}catch{}
   }
   function reset(){
+    releaseMedia()
     try{localStorage.removeItem(key);localStorage.removeItem(key+'-seen')}catch{}
     ticket=fresh();active=false;pending=null;latest=0;displayed=[]
     files=[];refreshFiles();emojis(false);$('form').reset();list.replaceChildren();toggle(false)
@@ -177,6 +195,98 @@
     active=value;log.hidden=!active;$('#intro').hidden=active
     $('#forget').hidden=!active
     for(const input of $('#intro').querySelectorAll('input'))input.disabled=active
+  }
+  const viewer=$('#viewer'), resources=new Map()
+  viewer.querySelector('button').onclick=()=>viewer.close()
+  viewer.onclose=()=>{
+    viewer.querySelector('img').removeAttribute('src')
+    viewer.querySelector('a').removeAttribute('href')
+  }
+  const visible=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting){
+      visible.unobserve(entry.target)
+      entry.target.loadPreview()
+    }
+  },{root:log,rootMargin:'100px'})
+  function releaseMedia(keep=new Set()){
+    for(const [id,item] of resources){
+      if(keep.has(id))continue
+      if(viewer.open&&viewer.querySelector('img').src===item.url)viewer.close()
+      visible.unobserve(item.box)
+      if(item.url)URL.revokeObjectURL(item.url)
+      resources.delete(id)
+    }
+  }
+  function media(file){
+    if(resources.has(file.id))return resources.get(file.id).box
+    const box=document.createElement('div'),save=document.createElement('button')
+    const item={box}
+    resources.set(file.id,item)
+    box.className='media'
+    const size=file.size>=1048576?(file.size/1048576).toFixed(1)+' МБ':Math.ceil(file.size/1024)+' КБ'
+    const label=file.name+' · '+size
+    const image=/^image\/(jpeg|gif|webp|png)$/.test(file.type)
+    const video=/^video\/(mp4|quicktime)$/.test(file.type)
+    async function source(){
+      if(item.url)return item.url
+      if(!item.pending)item.pending=exchange({file:file.id}).then(blob=>{
+        if(resources.get(file.id)!==item||blob.size!==file.size)throw Error()
+        item.url=URL.createObjectURL(blob)
+        return item.url
+      }).finally(()=>{item.pending=null})
+      return item.pending
+    }
+    if(image||video){
+      const view=document.createElement('button')
+      view.className='view';view.type='button';view.textContent=image?'Загрузка фото…':'▶ Смотреть видео'
+      view.setAttribute('aria-label','Открыть '+file.name)
+      box.append(view)
+      const load=async()=>{
+        view.disabled=true
+        try{
+          const url=await source()
+          if(video){
+            const player=document.createElement('video')
+            player.controls=true;player.playsInline=true;player.src=url
+            player.onerror=()=>{player.replaceWith(view);view.textContent='Скачайте видео ниже'}
+            view.replaceWith(player)
+            player.play().catch(()=>{})
+            return
+          }
+          const img=new Image()
+          img.alt=file.name;img.src=url
+          await img.decode()
+          if(resources.get(file.id)!==item)return
+          view.replaceChildren(img)
+          view.onclick=()=>{
+            viewer.querySelector('img').src=url
+            viewer.querySelector('img').alt=file.name
+            const link=viewer.querySelector('a')
+            link.href=url;link.download=file.name
+            viewer.showModal()
+          }
+        }catch{view.textContent='Повторить загрузку';view.onclick=load}
+        finally{view.disabled=false}
+      }
+      if(image){box.loadPreview=load;visible.observe(box)}
+      else view.onclick=load
+    }
+    save.type='button';save.className='save';save.setAttribute('aria-label','Скачать '+file.name)
+    save.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span></span>'
+    const caption=save.querySelector('span')
+    caption.textContent=label
+    save.onclick=async()=>{
+      save.disabled=true;caption.textContent='Загрузка…'
+      try{
+        const link=document.createElement('a')
+        link.download=file.name;link.href=await source()
+        box.append(link);link.click();link.remove()
+        caption.textContent=label
+      }catch{caption.textContent='Повторить · '+label}
+      finally{save.disabled=false}
+    }
+    box.append(save)
+    return box
   }
   function render(result,older=false,sent=false){
     if(!result.active)return
@@ -196,15 +306,29 @@
     if(older||items.length<=60)$('#older').hidden=!result.more
     if(JSON.stringify(items)===JSON.stringify(displayed))return
     displayed=items
-    list.replaceChildren(...items.map(m=>{
+    releaseMedia(new Set(items.flatMap(m=>(m.media||[]).map(f=>f.id))))
+    const rows=new Map(Array.from(list.children,node=>[node.dataset.message,node]))
+    let cursor=list.firstElementChild
+    for(const m of items){
+      const prev=rows.get(String(m.id))
+      const version=JSON.stringify(m)
+      if(prev&&prev.dataset.version===version){
+        if(cursor!==prev)list.insertBefore(prev,cursor)
+        cursor=prev.nextElementSibling
+        continue
+      }
       const row=document.createElement('article')
+      row.dataset.message=String(m.id);row.dataset.version=version
       row.className=m.studio?'':'mine'
-      row.textContent=[m.text,...(m.files||[]).map(name=>'📎 '+name)].filter(Boolean).join('\n')
+      row.textContent=m.media?.length?m.text:[m.text,...(m.files||[]).map(name=>'📎 '+name)].filter(Boolean).join('\n')
+      for(const file of m.media||[])row.append(media(file))
       const time=document.createElement('time')
       time.dateTime=m.time
       time.textContent=(m.studio?'Студия · ':'')+new Date(m.time).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
-      row.append(time);return row
-    }))
+      row.append(time)
+      list.insertBefore(row,cursor)
+    }
+    while(cursor){const next=cursor.nextElementSibling;cursor.remove();cursor=next}
     if(older)log.scrollTop=prevTop+log.scrollHeight-prevHeight
     else if(sent||end||!prevHeight)log.scrollTop=log.scrollHeight
   }
@@ -212,16 +336,16 @@
     const response=await fetch('https://z53806.adman.cloud/api/visitor-chat',{
       method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
       headers:{'Content-Type':'text/plain;charset=UTF-8'},
-      body:JSON.stringify({ticket,...extra}),signal:AbortSignal.timeout(extra.files?.length?90000:15000)})
+      body:JSON.stringify({ticket,...extra}),signal:AbortSignal.timeout(extra.files?.length||extra.file?90000:15000)})
     if(!response.ok)throw Object.assign(Error(),{status:response.status})
-    return response.json()
+    return extra.file?response.blob():response.json()
   }
   function fail(e){
     if(e.status===410)reset()
     $('#error').textContent=({400:'Проверьте имя, номер телефона и текст сообщения.',
       409:'Не удалось связать чат с номером. Свяжитесь со студией по телефону.',
       413:'Слишком большой файл. До 5 файлов общим размером 12 МБ.',
-      415:'Подойдут JPG, PNG, WebP, PDF или PSD. Проверьте формат и имя файла.',
+      415:'Проверьте формат файла. Для других форматов используйте ZIP.',
       507:'Сейчас нет места для вложений. Попробуйте позже.',
       410:'Срок хранения доступа истёк. Начните новый чат.',
       429:'Слишком много запросов. Попробуйте позже.'})[e.status]||'Нет связи со студией. Повторите попытку.'
@@ -292,7 +416,7 @@
     if(busy||!batch.length)return
     const next=[...files,...batch]
     if(next.length>5||next.reduce((s,f)=>s+f.size,0)>12*1024*1024)return fail({status:413})
-    if(next.some(f=>!f.size||!/[.](jpe?g|png|pdf|psd|webp)$/i.test(f.name)))return fail({status:415})
+    if(next.some(f=>!f.size||!f.name.includes('.')||!fileInput.accept.split(',').includes('.'+f.name.split('.').pop().toLowerCase())))return fail({status:415})
     files=next;pending=null;$('#error').textContent='';refreshFiles()
   }
   function encode(f){
@@ -300,7 +424,7 @@
       const reader=new FileReader()
       reader.onerror=()=>reject({status:415})
       reader.onload=()=>resolve({
-        name:f.name.replace(/[^\p{L}\p{N}_ ()+,.@-]/gu,'_').replace(/^[.]+/,'_').slice(-110),
+        name:f.name.replace(/[^\p{L}\p{N}_ ()+,.@-]/gu,'_').slice(-110).replace(/^[.]+/,'_'),
         data:reader.result.split(',')[1]})
       reader.readAsDataURL(f)
     })
@@ -373,6 +497,7 @@
     }
     revision++
     text.value='';files=[];refreshFiles();emojis(false)
+    releaseMedia();list.replaceChildren()
     ticket=claim.ticket;latest=0;displayed=[];pending=null
     try{sessionStorage.removeItem(claimKey)}catch{}
     remember();render(result,false,true);open()
